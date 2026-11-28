@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from '@/lib/i18n';
-import type { AlertTab } from '@/lib/dashboardTypes';
 import { useAuthStore } from '@/stores/auth';
 import { useSettingsStore } from '@/stores/settings';
 import { useDashboardData } from '@/composables/useDashboardData';
 import DashboardTasks from '@/components/DashboardTasks.vue';
 import DashboardMetrics from '@/components/dashboard/DashboardMetrics.vue';
-import SalesActivityCard from '@/components/dashboard/SalesActivityCard.vue';
-import RecentBillsCard from '@/components/dashboard/RecentBillsCard.vue';
 import InventoryAlerts from '@/components/dashboard/InventoryAlerts.vue';
+import NavIcon from '@/components/ui/NavIcon.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -24,8 +22,6 @@ const {
   yesterdaySales,
   activeCustomers,
   billsToday,
-  hourlySales,
-  recentBills,
   totalProducts,
   lowStockCount,
   nearExpiryCount,
@@ -37,11 +33,8 @@ const {
   supportCode,
   loadDashboardData,
 } = useDashboardData();
-const activeTab = ref<AlertTab>('lowStock');
-
-function showAlerts(tab: AlertTab) {
-  activeTab.value = tab;
-  document.querySelector('.alerts-card')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+function showAlerts() {
+  document.querySelector('.alerts-grid')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 onMounted(async () => {
@@ -66,7 +59,7 @@ function navigateTo(path: string) {
     <!-- Dashboard actions -->
     <div class="welcome-header">
       <DashboardTasks />
-      <div class="dashboard-actions">
+      <div class="dashboard-toolbar">
         <button
           type="button"
           class="dashboard-action refresh-action"
@@ -74,7 +67,7 @@ function navigateTo(path: string) {
           :aria-busy="refreshing"
           @click="loadDashboardData({ background: false })"
         >
-          <span aria-hidden="true">↻</span> {{ pick('Refresh', 'تازہ کریں') }}
+          <NavIcon name="refresh" /> {{ pick('Refresh', 'تازہ کریں') }}
         </button>
       </div>
     </div>
@@ -114,31 +107,14 @@ function navigateTo(path: string) {
       @alerts="showAlerts"
     />
 
-    <div class="insights-grid">
-      <SalesActivityCard
-        :loading="loading"
-        :todays-sales="todaysSales"
-        :bills-today="billsToday"
-        :hourly-sales="hourlySales"
-      />
-      <RecentBillsCard
-        :loading="loading"
-        :recent-bills="recentBills"
-        :can-view-sales-history="canViewSalesHistory"
-        @sales-history="navigateTo('/sales-history')"
-      />
-    </div>
-
-    <!-- Alerts Section -->
+    <!-- Inventory alerts -->
     <InventoryAlerts
-      :active-tab="activeTab"
       :loading="loading"
       :low-stock-count="lowStockCount"
       :near-expiry-count="nearExpiryCount"
       :low-stock-items="lowStockItems"
       :near-expiry-items="nearExpiryItems"
       :can-manage-products="canManageProducts"
-      @tab="showAlerts"
       @products="navigateTo('/products')"
       @expiry="(batch) => router.push({ path: '/expiry-actions', query: { batch } })"
     />
@@ -157,10 +133,10 @@ function navigateTo(path: string) {
   min-height: 0;
   max-width: none;
   margin: 0;
-  padding: 8px 12px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font:
     12px/1.25 Arial,
     Tahoma,
@@ -177,7 +153,6 @@ function navigateTo(path: string) {
   box-sizing: border-box;
 }
 .welcome-header,
-.dashboard-actions,
 .quick-actions {
   display: flex;
   align-items: center;
@@ -185,10 +160,27 @@ function navigateTo(path: string) {
   flex-shrink: 0;
 }
 .welcome-header {
-  justify-content: space-between;
+  display: flex;
+  gap: 8px;
 }
-.dashboard-actions {
-  margin-inline-start: auto;
+.dashboard-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dashboard-toolbar .refresh-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-height: 32px;
+  min-width: 88px;
+  padding: 4px 10px;
+  white-space: nowrap;
 }
 .home-view.home-view :deep(button:not(.stat-card):not(.bill-row):not(.alert-tab):not(.task-card)) {
   height: 28px;
@@ -223,27 +215,50 @@ function navigateTo(path: string) {
 .home-view.home-view :deep(.dashboard-tasks) {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--task-count), minmax(0, 1fr));
   min-width: 0;
-  gap: 6px;
+  gap: 8px;
 }
 .home-view.home-view :deep(.task-card) {
   width: 100%;
   min-width: 0;
-  height: 66px;
+  height: 64px;
   flex-direction: column;
   justify-content: center;
   padding: 5px;
   font-size: 11px;
   text-align: center;
   white-space: normal;
+  border: 1px solid var(--border);
   border-bottom: 2px solid var(--brand-600);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 .home-view.home-view :deep(.task-icon) {
   width: 36px;
   height: 28px;
   font-size: 24px;
-  background: transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
+}
+.home-view.home-view :deep(.task-card:hover) {
+  border-color: var(--color-primary-400);
+  background: var(--color-primary-50);
+  box-shadow: var(--shadow-sm);
+}
+.home-view.home-view :deep(.task-card:focus-visible) {
+  outline: 2px solid var(--color-primary-600);
+  outline-offset: 2px;
+}
+.home-view :deep(.dashboard-action .nav-icon) {
+  width: 14px;
+  height: 14px;
 }
 .quick-actions {
   flex-wrap: wrap;
@@ -259,10 +274,10 @@ function navigateTo(path: string) {
 }
 .home-view.home-view :deep(.stat-card) {
   min-width: 0;
-  min-height: 74px;
-  padding: 6px 8px;
+  min-height: 78px;
+  padding: 8px 9px;
   gap: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   box-shadow: none;
 }
 .home-view.home-view :deep(.stat-card.clickable:hover) {
@@ -294,20 +309,20 @@ function navigateTo(path: string) {
   font-size: 10px;
   line-height: 1.2;
 }
-.insights-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 6px;
-  min-height: 0;
+.home-view.home-view :deep(.alerts-grid) {
+  height: 100%;
+}
+.home-view.home-view :deep(.alerts-card) {
+  min-width: 0;
 }
 .home-view.home-view :deep(.insight-card) {
   display: flex;
   flex-direction: column;
-  padding: 6px 8px;
+  padding: 10px 12px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   box-shadow: none;
 }
 .home-view.home-view :deep(.insight-heading) {
@@ -317,7 +332,7 @@ function navigateTo(path: string) {
 }
 .home-view.home-view :deep(.heading-3) {
   font:
-    bold 12px/1.25 Arial,
+    bold 13px/1.3 Arial,
     Tahoma,
     sans-serif;
   margin: 0 0 3px;
@@ -370,31 +385,15 @@ function navigateTo(path: string) {
 .home-view.home-view :deep(.alerts-card) {
   min-height: 0;
   padding: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   box-shadow: none;
 }
 .home-view.home-view :deep(.alerts-header) {
   flex-shrink: 0;
-  padding: 4px 8px;
-  gap: 6px;
+  padding: 7px 10px;
+  gap: 8px;
   background: var(--compact-panel);
   color: var(--compact-ink);
-}
-.home-view.home-view :deep(.alert-tabs) {
-  gap: 4px;
-}
-.home-view.home-view :deep(.alert-tab) {
-  min-height: 24px;
-  padding: 2px 5px;
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-}
-.home-view.home-view :deep(.alert-tab .bilingual-text),
-.home-view.home-view :deep(.alert-tab .bilingual-text span) {
-  font:
-    10px/1.2 Arial,
-    Tahoma,
-    sans-serif;
 }
 .home-view.home-view :deep(.alerts-content) {
   display: flex;
@@ -409,7 +408,7 @@ function navigateTo(path: string) {
   border-collapse: collapse;
 }
 .home-view.home-view :deep(.alerts-table th) {
-  height: 32px;
+  height: 34px;
   padding: 3px 6px;
   position: static;
   background: var(--compact-field);
@@ -423,10 +422,23 @@ function navigateTo(path: string) {
   width: 28%;
 }
 .home-view.home-view :deep(.alerts-table td) {
-  height: 34px;
-  padding: 3px 6px;
-  font-size: 11px;
+  height: 36px;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 10px;
   line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.home-view.home-view :deep(.alerts-table td > *) {
+  max-width: 100%;
+}
+.home-view.home-view :deep(.alerts-table td .ui-badge) {
+  white-space: normal;
+  padding: 1px 3px;
+  gap: 3px;
+  font-size: 9px;
+  line-height: 1.15;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 .home-view.home-view :deep(.alerts-table td:first-child) {
@@ -434,7 +446,11 @@ function navigateTo(path: string) {
 }
 .home-view.home-view :deep(.alerts-table td button) {
   height: 24px !important;
-  padding: 2px 6px !important;
+  max-width: 100%;
+  padding: 2px 4px !important;
+  font-size: 9px !important;
+  line-height: 1.1;
+  white-space: normal;
 }
 .home-view.home-view :deep(.compact-pager) {
   height: 26px;
@@ -457,19 +473,16 @@ function navigateTo(path: string) {
   .home-view {
     height: 100%;
     display: grid;
-    grid-template-rows: auto auto minmax(80px, 0.9fr) minmax(90px, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     overflow: hidden;
   }
   .home-view.has-load-error {
-    grid-template-rows: auto auto auto minmax(70px, 0.9fr) minmax(80px, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
   }
 }
 @media (max-width: 899px) {
   .home-view.home-view :deep(.stats-grid) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .insights-grid {
-    min-height: 200px;
   }
   .home-view.home-view :deep(.alerts-card) {
     min-height: 220px;
@@ -477,16 +490,10 @@ function navigateTo(path: string) {
 }
 @media (max-width: 600px) {
   .home-view {
-    padding: 6px;
+    padding: 8px;
   }
   .home-view.home-view :deep(.stats-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .insights-grid {
-    grid-template-columns: 1fr;
-  }
-  .home-view.home-view :deep(.insight-card) {
-    min-height: 180px;
   }
   .home-view.home-view :deep(.alerts-header) {
     align-items: start;

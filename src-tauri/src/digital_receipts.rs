@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
 use tauri::State;
 
 #[tauri::command]
@@ -6,18 +7,24 @@ pub async fn open_whatsapp_receipt(
     session: State<'_, SessionState>,
     phone: String,
     message: String,
-) -> Result<(), String> {
-    current_actor(&session).await?;
+) -> AppResult<()> {
+    current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
     let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
     let number = if digits.starts_with("03") && digits.len() == 11 {
         format!("92{}", &digits[1..])
     } else if digits.starts_with("923") && digits.len() == 12 {
         digits
     } else {
-        return Err("Enter a valid Pakistan mobile number for WhatsApp".into());
+        return Err(AppError::Validation(
+            "Enter a valid Pakistan mobile number for WhatsApp".into(),
+        ));
     };
     if message.trim().is_empty() || message.len() > 1800 {
-        return Err("Receipt summary is empty or too long".into());
+        return Err(AppError::Validation(
+            "Receipt summary is empty or too long".into(),
+        ));
     }
     let encoded: String = message
         .bytes()
@@ -36,12 +43,14 @@ pub async fn open_whatsapp_receipt(
             .arg("url.dll,FileProtocolHandler")
             .arg(url)
             .spawn()
-            .map_err(|e| e.to_string())?;
+            .map_err(AppError::from)?;
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = url;
-        Err("Digital receipt link is available on Windows only".into())
+        Err(AppError::Internal(
+            "Digital receipt link is available on Windows only".into(),
+        ))
     }
 }

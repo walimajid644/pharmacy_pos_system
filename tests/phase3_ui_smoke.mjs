@@ -159,16 +159,12 @@ try {
     await evaluate(
       "[...document.querySelectorAll('tbody button')].find(b=>b.textContent.includes('Edit')).click()",
     );
-    await until(
-      "[...document.querySelectorAll('label')].some(l=>l.textContent.includes('Wholesale unit price'))",
-    );
+    await until("document.querySelector('#pf-wholesale') !== null");
     assert(
-      await evaluate(
-        "[...document.querySelectorAll('label')].find(l=>l.textContent.includes('Wholesale unit price')).querySelector('input').value==='7.5'",
-      ),
+      await evaluate("document.querySelector('#pf-wholesale').value==='7.5'"),
     );
     await evaluate(
-      "var price=[...document.querySelectorAll('label')].find(l=>l.textContent.includes('Wholesale unit price')).querySelector('input');price.value='';price.dispatchEvent(new Event('input',{bubbles:true}));[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save Product')).click()",
+      "var price=document.querySelector('#pf-wholesale');price.value='';price.dispatchEvent(new Event('input',{bubbles:true}));[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save Product')).click()",
     );
     await until(
       "fixture.calls.some(c=>c.command==='database_execute'&&c.query.includes('wholesale_price'))",

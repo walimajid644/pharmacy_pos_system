@@ -165,6 +165,33 @@ try {
   await upload();
   await save(1);
   assert((await evaluate('settingsRow.receipt_logo_path')).startsWith('data:image/png;base64,'));
+  const compactPreviewWidth = await evaluate(
+    `document.querySelector('.receipt-preview-paper').getBoundingClientRect().width`,
+  );
+  await evaluate(
+    `[...document.querySelectorAll('.receipt-preview-action')].find(b => b.textContent.includes('Zoom preview')).click()`,
+  );
+  await until(`document.querySelector('[role="dialog"].receipt-preview--zoomed') !== null`);
+  const zoomedPreview = await evaluate(`(() => {
+    const dialog = document.querySelector('[role="dialog"].receipt-preview--zoomed');
+    const paper = dialog.querySelector('.receipt-preview-paper').getBoundingClientRect();
+    const viewport = dialog.querySelector('.receipt-preview-viewport').getBoundingClientRect();
+    return {
+      modalVisible: dialog.getBoundingClientRect().width > 0,
+      paperWidth: paper.width,
+      paperFits: paper.left >= viewport.left - 1 && paper.right <= viewport.right + 1,
+      closeFocused: document.activeElement?.textContent.includes('Close preview'),
+    };
+  })()`);
+  assert(zoomedPreview.modalVisible && zoomedPreview.paperFits);
+  assert(
+    zoomedPreview.paperWidth > compactPreviewWidth,
+    `Zoomed receipt should be larger (${compactPreviewWidth} → ${zoomedPreview.paperWidth}px)`,
+  );
+  assert(zoomedPreview.closeFocused, 'Close button should receive focus');
+  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+  await until(`document.querySelector('[role="dialog"].receipt-preview--zoomed') === null`);
+  await until(`document.activeElement?.textContent.includes('Zoom preview')`);
   await reopen();
   assert(await evaluate(`document.body.textContent.includes('Uploaded image')`));
   await shot('saved-logo');

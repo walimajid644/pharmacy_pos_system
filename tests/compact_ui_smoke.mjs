@@ -145,12 +145,12 @@ try {
   }
   await open('/');
   await until(
-    "!!document.querySelector('.alerts-table tbody tr') && !!document.querySelector('.bill-row')",
+    "!!document.querySelector('.stat-card-value') && !!document.querySelector('.alerts-table tbody tr, .alerts-content > .empty-state')",
   );
   await delay(250);
   await evaluate(`
     window.refreshFlashes = [];
-    window.refreshBill = document.querySelector('.bill-row');
+    window.refreshMetric = document.querySelector('.stat-card-value');
     window.refreshObserver = new MutationObserver(() => {
       if (document.querySelector('.home-view .skeleton')) window.refreshFlashes.push('skeleton');
     });
@@ -171,7 +171,7 @@ try {
       "fixture.dashboardDelay = 100; document.querySelector('.refresh-action').click()",
     );
     await until(
-      "!document.querySelector('.refresh-action').disabled && !!document.querySelector('.bill-row')",
+      "!document.querySelector('.refresh-action').disabled && !!document.querySelector('.stat-card-value')",
     );
     await delay(150);
   }
@@ -185,24 +185,24 @@ try {
     [],
     'Manual Refresh must preserve the populated dashboard',
   );
-  assert(await evaluate("window.refreshBill === document.querySelector('.bill-row')"));
+  assert(await evaluate("window.refreshMetric === document.querySelector('.stat-card-value')"));
   await evaluate('window.refreshObserver.disconnect()');
   results.push(
     'Manual Refresh preserves dashboard cards without frontend errors at 1366×768, 1280×720 and 1024×600',
   );
-  for (const selector of ['.home-view', '.insights-grid', '.alerts-content']) await fits(selector);
+  for (const selector of ['.home-view', '.stats-grid', '.alerts-content']) await fits(selector);
   for (const selector of ['.dashboard-tasks', '.dashboard-footer']) await fits(selector);
   assert(
     await evaluate(`(() => {
     const top = [...document.querySelectorAll('.dashboard-tasks button')];
     const bottom = [...document.querySelectorAll('.dashboard-footer button')];
-    return top.length === 7 && bottom.length === 9 && [...top, ...bottom].every(button => {
+    return top.length === 6 && bottom.length === 8 && [...top, ...bottom].every(button => {
       const box = button.getBoundingClientRect();
       return box.height >= 60 && box.top >= 0 && box.bottom <= innerHeight &&
         button.scrollWidth <= button.clientWidth + 1 && button.scrollHeight <= button.clientHeight + 1;
     });
   })()`),
-    'Top and bottom shortcuts stay visible without scrolling or clipped labels',
+    'Six top shortcuts and eight bottom shortcuts stay visible without scrolling or clipped labels',
   );
   assert(
     await evaluate(
@@ -256,7 +256,7 @@ try {
   await escape();
   await until("location.pathname === '/'");
   results.push(
-    'Seven top shortcuts and nine bottom shortcuts fit 1024×600; bottom actions open directly with one click',
+    'Six top shortcuts and eight bottom shortcuts fit 1024×600; bottom actions open directly with one click',
   );
   async function assertSoftMetrics() {
     assert(
@@ -273,8 +273,6 @@ try {
     );
   }
   await assertSoftMetrics();
-  await evaluate("document.querySelectorAll('.alert-tab')[1].click()");
-  await delay(150);
   await fits('.alerts-content');
   await evaluate(
     "document.documentElement.dataset.theme='dark';document.documentElement.classList.add('dark')",
@@ -283,11 +281,11 @@ try {
   await shot('dashboard-dark-1024x600');
   await assertSoftMetrics();
   results.push(
-    'Compact dashboard uses 11px controls and 18px metrics; populated bills/alerts fit without scrolling',
+    'Compact dashboard uses 11px controls and 18px metrics; inventory alerts fit without scrolling',
   );
   await evaluate(`
     window.dashboardFlashed=false;
-    window.dashboardBillNode=document.querySelector('.bill-row');
+    window.dashboardMetricNode=document.querySelector('.stat-card-value');
     window.dashboardObserver=new MutationObserver(()=>{
       if(document.querySelector('.home-view .skeleton')) window.dashboardFlashed=true;
     });
@@ -303,10 +301,10 @@ try {
   await until("fixture.calls.some(c=>c.query?.includes('FROM sales_dashboard'))");
   assert(
     await evaluate(
-      "document.querySelector('.bill-row')===window.dashboardBillNode&&!document.querySelector('.home-view .skeleton')",
+      "document.querySelector('.stat-card-value')===window.dashboardMetricNode&&!document.querySelector('.home-view .skeleton')",
     ),
   );
-  await until("document.querySelector('.bill-row b')?.textContent.includes('200.00')");
+  await until("document.querySelector('.stat-card-value')?.textContent.includes('1,200.00')");
   assert.equal(await evaluate('window.dashboardFlashed'), false);
   await evaluate(
     "fixture.dashboardFail=true;fixture.calls.length=0;document.querySelector('.dashboard-tasks button').click()",
@@ -317,7 +315,7 @@ try {
   await until("fixture.calls.some(c=>c.command==='record_diagnostic')");
   assert(
     await evaluate(
-      "!window.dashboardFlashed&&!document.querySelector('.home-view [role=alert]')&&document.querySelector('.bill-row b').textContent.includes('200.00')",
+      "!window.dashboardFlashed&&!document.querySelector('.home-view [role=alert]')&&document.querySelector('.stat-card-value').textContent.includes('1,200.00')",
     ),
   );
   await evaluate('window.dashboardObserver.disconnect()');

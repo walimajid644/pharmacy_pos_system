@@ -1,4 +1,6 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
+pub(crate) use crate::finance::dto::{Entry, Kind, SaveRequest};
 use serde::{Deserialize, Serialize};
 use sqlx::{Pool, Row, Sqlite};
 use tauri::State;
@@ -9,16 +11,6 @@ use uuid::Uuid;
 #[path = "register_tests.rs"]
 mod tests;
 
-#[derive(Clone, Copy, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    Category,
-    Manufacturer,
-    Shelf,
-    ExpenseHead,
-    IncomeHead,
-    Bank,
-}
 impl Kind {
     fn table(self) -> &'static str {
         match self {
@@ -49,29 +41,10 @@ impl Kind {
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Entry {
-    id: String,
-    name: String,
-    description: Option<String>,
-    is_active: bool,
-    updated_at: String,
-    assigned_count: i64,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SaveRequest {
-    kind: Kind,
-    id: Option<String>,
-    name: String,
-    description: Option<String>,
-    is_active: bool,
-    expected_updated_at: Option<String>,
-}
-
-async fn list(pool: &Pool<Sqlite>, actor: &str, kind: Kind) -> Result<Vec<Entry>, String> {
-    crate::credit::require_role(pool, actor, &["admin", "manager"]).await?;
+async fn list(pool: &Pool<Sqlite>, actor: &str, kind: Kind) -> AppResult<Vec<Entry>> {
+    crate::credit::require_role(pool, actor, &["admin", "manager"])
+        .await
+        .map_err(AppError::from_legacy)?;
     let assigned = match kind {
         Kind::IncomeHead => {
             "SELECT COUNT(*) FROM income_entries p WHERE p.head_id=r.id".to_string()
@@ -89,10 +62,7 @@ async fn list(pool: &Pool<Sqlite>, actor: &str, kind: Kind) -> Result<Vec<Entry>
         ),
     };
     let query = format!("SELECT r.id,r.name,r.description,r.is_active,r.updated_at,({assigned}) AS assigned_count FROM {} r WHERE r.deleted_at IS NULL ORDER BY trim(r.name) COLLATE NOCASE,r.id", kind.table());
-    let rows = sqlx::query(&query)
-        .fetch_all(pool)
-        .await
-        .map_err(|_| "Could not load the register".to_string())?;
+    let rows = sqlx::query(&query).fetch_all(pool).await?;
     Ok(rows
         .into_iter()
         .map(|row| Entry {
@@ -214,13 +184,14 @@ pub async fn list_catalog_register(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
     kind: Kind,
-) -> Result<Vec<Entry>, String> {
-    list(
-        &crate::database_api::pool(&instances).await?,
-        &current_actor(&session).await?,
-        kind,
-    )
-    .await
+) -> AppResult<Vec<Entry>> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    list(&pool, &actor, kind).await
 }
 #[tauri::command]
 pub async fn save_catalog_register(

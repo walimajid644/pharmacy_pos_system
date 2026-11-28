@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, select_safe, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use sqlx::{Pool, Row, Sqlite};
@@ -15,23 +16,31 @@ pub async fn saved_sale(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
     invoice_id: Option<String>,
-) -> Result<Option<SavedSale>, String> {
-    let pool = crate::database_api::pool(&instances).await?;
-    let actor = current_actor(&session).await?;
+) -> AppResult<Option<SavedSale>> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
     get_saved(&pool, &actor, invoice_id).await
 }
 pub(crate) async fn get_saved(
     pool: &Pool<Sqlite>,
     actor: &str,
     invoice_id: Option<String>,
-) -> Result<Option<SavedSale>, String> {
+) -> AppResult<Option<SavedSale>> {
     let role =
         crate::credit::require_role(pool, actor, &["admin", "manager", "cashier", "accountant"])
-            .await?;
+            .await
+            .map_err(AppError::from_legacy)?;
     let id = if let Some(id) = invoice_id {
         id
     } else {
-        let latest:Option<String>=sqlx::query_scalar("SELECT id FROM sales_invoices WHERE cashier_id=? AND status='completed' ORDER BY created_at DESC,rowid DESC LIMIT 1").bind(actor).fetch_optional(pool).await.map_err(|e|e.to_string())?;
+        let latest: Option<String> = sqlx::query_scalar("SELECT id FROM sales_invoices WHERE cashier_id=? AND status='completed' ORDER BY created_at DESC,rowid DESC LIMIT 1")
+            .bind(actor)
+            .fetch_optional(pool)
+            .await?;
         match latest {
             Some(id) => id,
             None => return Ok(None),
@@ -41,16 +50,18 @@ pub(crate) async fn get_saved(
         sqlx::query("SELECT cashier_id FROM sales_invoices WHERE id=? AND status='completed'")
             .bind(&id)
             .fetch_optional(pool)
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or("Saved completed invoice was not found")?;
+            .await?
+            .ok_or_else(|| AppError::NotFound("Saved completed invoice was not found".into()))?;
     if role == "cashier" && row.get::<String, _>("cashier_id") != actor {
-        return Err("Cashiers may recover only their own saved sales".into());
+        return Err(AppError::Forbidden(
+            "Cashiers may recover only their own saved sales".into(),
+        ));
     }
-    let invoice=select_safe(pool,"SELECT i.*,COALESCE(i.customer_name_snapshot,'Walk-in') AS customer_name,i.customer_phone_snapshot AS customer_phone,i.cashier_name_snapshot AS cashier_name FROM sales_invoices i WHERE id=?".into(),vec![id.clone().into()]).await?.remove(0);
-    let items=select_safe(pool,"SELECT i.*,i.product_name_snapshot AS product_name,i.batch_number_snapshot AS batch_number,i.controlled_snapshot AS controlled_substance,i.drap_snapshot AS drap_registration_number FROM sales_invoice_items i LEFT JOIN products p ON p.id=i.product_id WHERE invoice_id=? ORDER BY i.rowid".into(),vec![id.into()]).await?;
+    let invoice=select_safe(pool,"SELECT i.*,COALESCE(i.customer_name_snapshot,'Walk-in') AS customer_name,i.customer_phone_snapshot AS customer_phone,i.cashier_name_snapshot AS cashier_name FROM sales_invoices i WHERE id=?".into(),vec![id.clone().into()]).await.map_err(AppError::from_legacy)?.remove(0);
+    let items=select_safe(pool,"SELECT i.*,i.product_name_snapshot AS product_name,i.batch_number_snapshot AS batch_number,i.controlled_snapshot AS controlled_substance,i.drap_snapshot AS drap_registration_number FROM sales_invoice_items i LEFT JOIN products p ON p.id=i.product_id WHERE invoice_id=? ORDER BY i.rowid".into(),vec![id.into()]).await.map_err(AppError::from_legacy)?;
     let shop = select_safe(pool, "SELECT * FROM app_settings LIMIT 1".into(), vec![])
-        .await?
+        .await
+        .map_err(AppError::from_legacy)?
         .into_iter()
         .next();
     Ok(Some(SavedSale {
@@ -65,9 +76,13 @@ pub async fn cashier_performance(
     session: State<'_, SessionState>,
     start: String,
     end: String,
-) -> Result<Vec<Map<String, Value>>, String> {
-    let pool = crate::database_api::pool(&instances).await?;
-    let actor = current_actor(&session).await?;
+) -> AppResult<Vec<Map<String, Value>>> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
     performance(&pool, &actor, start, end).await
 }
 async fn performance(
@@ -75,14 +90,22 @@ async fn performance(
     actor: &str,
     start: String,
     end: String,
-) -> Result<Vec<Map<String, Value>>, String> {
-    crate::credit::require_role(pool, actor, &["admin", "manager", "accountant"]).await?;
-    let a = chrono::DateTime::parse_from_rfc3339(&start).map_err(|_| "Invalid start date")?;
-    let b = chrono::DateTime::parse_from_rfc3339(&end).map_err(|_| "Invalid end date")?;
+) -> AppResult<Vec<Map<String, Value>>> {
+    crate::credit::require_role(pool, actor, &["admin", "manager", "accountant"])
+        .await
+        .map_err(AppError::from_legacy)?;
+    let a = chrono::DateTime::parse_from_rfc3339(&start)
+        .map_err(|_| AppError::Validation("Invalid start date".into()))?;
+    let b = chrono::DateTime::parse_from_rfc3339(&end)
+        .map_err(|_| AppError::Validation("Invalid end date".into()))?;
     if b <= a || (b - a).num_days() > 366 {
-        return Err("Choose a valid date range of up to one year".into());
+        return Err(AppError::Validation(
+            "Choose a valid date range of up to one year".into(),
+        ));
     }
-    select_safe(pool, PERFORMANCE_SQL.into(), vec![start.into(), end.into()]).await
+    select_safe(pool, PERFORMANCE_SQL.into(), vec![start.into(), end.into()])
+        .await
+        .map_err(AppError::from_legacy)
 }
 pub(crate) const PERFORMANCE_SQL: &str = r#"WITH bounds AS (SELECT julianday(?) AS start,julianday(?) AS end),
  s AS (SELECT cashier_id,COUNT(*) AS invoice_count,SUM(net_amount) AS invoiced,SUM(CASE WHEN payment_method='cash' THEN net_amount ELSE 0 END) AS cash,SUM(CASE WHEN payment_method='card' THEN net_amount ELSE 0 END) AS card,SUM(CASE WHEN payment_method='mobile' THEN net_amount ELSE 0 END) AS mobile,SUM(CASE WHEN payment_method='credit' THEN net_amount ELSE 0 END) AS credit,

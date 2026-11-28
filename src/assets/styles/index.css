@@ -3,6 +3,7 @@
 @import './soft-surfaces.css';
 @import './entry-windows.css';
 @import './workflow-polish.css';
+@import './interface-polish.css';
 
 @tailwind base;
 @tailwind components;
@@ -169,7 +170,15 @@
   --border-strong: #b4b2a9;
   --text-primary: #2c2c2a;
   --text-secondary: #5f5e5a;
-  --text-muted: #888780;
+  --text-muted: #6c6b64;
+
+  /* Color roles for app chrome and data controls, remapped per theme below. */
+  --surface-app-chrome: var(--color-primary-50);
+  --border-app-chrome: var(--color-primary-100);
+  --text-app-chrome: var(--color-primary-800);
+  --text-app-chrome-secondary: var(--color-primary-600);
+  --surface-filter-bar: var(--color-secondary-50);
+  --text-filter-bar: var(--color-info-text);
 
   /* === Spacing System - 8px Grid === */
   --space-0: 0;
@@ -293,7 +302,10 @@
   --border-strong: #52504a;
   --text-primary: #f1efe8;
   --text-secondary: #b4b2a9;
-  --text-muted: #888780;
+  --text-muted: #a3a197;
+  --border-app-chrome: var(--color-primary-600);
+  --text-app-chrome: var(--text-primary);
+  --text-app-chrome-secondary: var(--color-primary-400);
 
   --color-primary-600: #14785d;
   --color-primary-800: #0f604c;

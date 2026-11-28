@@ -161,12 +161,12 @@ try {
   ];
   const findings = [];
   const overflowProbe = `(() => {
-    const root=document.body;
-    return [...root.querySelectorAll('*'),root].filter(e=>e instanceof HTMLElement && !e.closest('.sr-only,[inert]') && !['INPUT','TEXTAREA','SELECT','OPTION'].includes(e.tagName)).flatMap(e=>{
+    const root=document.querySelector('.workspace-overlay .workspace-body')||document.body;
+    return [...root.querySelectorAll('*'),root].filter(e=>e instanceof HTMLElement && !e.closest('.sr-only,[inert]') && !e.matches('.receipt-options') && !['INPUT','TEXTAREA','SELECT','OPTION'].includes(e.tagName)).flatMap(e=>{
       const r=e.getBoundingClientRect(),style=getComputedStyle(e);
       if(!e.getClientRects().length||r.width<2||r.height<2||!e.clientHeight||!e.clientWidth||style.display==='inline'||style.textOverflow==='ellipsis') return [];
       const x=e.scrollWidth-e.clientWidth,y=e.scrollHeight-e.clientHeight;
-      return x>2||y>2?[{tag:e.tagName,cls:e.className,x,y,h:Math.round(r.height),w:Math.round(r.width)}]:[];
+      return x>2||y>2?[{tag:e.tagName,cls:e.className,text:e.textContent.trim().slice(0,80),parent:e.parentElement?.className,x,y,h:Math.round(r.height),w:Math.round(r.width)}]:[];
     }).slice(0,16);
   })()`;
   async function check(route) {

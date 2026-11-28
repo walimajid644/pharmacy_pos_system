@@ -470,10 +470,11 @@ async function submit() {
 }
 .receipt-actions :deep(button),
 .receipt-sidebar :deep(button) {
-  min-height: 34px;
-  height: auto;
+  min-height: 34px !important;
+  height: auto !important;
   padding: 5px 10px;
   font-size: 12px;
+  line-height: 1.25;
 }
 @media (max-width: 760px) {
   .receipt-body {

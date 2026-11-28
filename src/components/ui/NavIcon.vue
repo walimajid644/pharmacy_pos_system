@@ -5,6 +5,8 @@ const props = defineProps<{ name: string }>();
 const paths = computed(() => {
   const name = props.name;
   if (name === 'home') return ['m3 10 9-7 9 7', 'M5 9v12h14V9', 'M9 21v-8h6v8'];
+  if (name === 'refresh')
+    return ['M20 11a8 8 0 0 0-14.9-4M4 4v4h4', 'M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4'];
   if (name === 'logout') return ['M9 4H4v16h5', 'M9 12h12', 'm17 8 4 4-4 4'];
   if (/settings/.test(name)) return ['M4 7h16M4 17h16', 'M8 4v6M16 14v6'];
   if (/customer|supplier|users|cashier/.test(name))

@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use sqlx::{Pool, Sqlite};
 use tauri::State;
@@ -148,22 +149,24 @@ pub async fn customer_statement(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
     customer_id: String,
-) -> Result<Statement, String> {
-    let pool = crate::database_api::pool(&instances).await?;
-    let actor = current_actor(&session).await?;
+) -> AppResult<Statement> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
     statement(&pool, &actor, &customer_id).await
 }
-async fn statement(
-    pool: &Pool<Sqlite>,
-    actor: &str,
-    customer_id: &str,
-) -> Result<Statement, String> {
-    require_role(pool, actor, &["admin", "manager", "cashier", "accountant"]).await?;
+async fn statement(pool: &Pool<Sqlite>, actor: &str, customer_id: &str) -> AppResult<Statement> {
+    require_role(pool, actor, &["admin", "manager", "cashier", "accountant"])
+        .await
+        .map_err(AppError::from_legacy)?;
     // Both reads share a SQLite snapshot, so a concurrent collection cannot split the statement.
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    let customer=crate::database_api::json_rows(sqlx::query("SELECT id,customer_code,first_name,last_name,current_balance,credit_limit,is_active,deleted_at FROM customers WHERE id=?").bind(customer_id).fetch_all(&mut *tx).await.map_err(|e|e.to_string())?)?.into_iter().next().ok_or("Customer was not found")?;
-    let entries=crate::database_api::json_rows(sqlx::query("SELECT l.*,a.status AS payment_status,COALESCE(i.invoice_number,a.number,r.return_number,l.source_id) AS reference FROM customer_ledger l LEFT JOIN sales_invoices i ON l.kind='credit_sale' AND i.id=l.source_id LEFT JOIN account_entries a ON l.kind IN ('payment','void_payment') AND a.id=l.source_id LEFT JOIN sales_returns r ON l.kind='credit_return' AND r.id=l.source_id WHERE l.customer_id=? ORDER BY julianday(l.occurred_at),l.rowid").bind(customer_id).fetch_all(&mut *tx).await.map_err(|e|e.to_string())?)?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    let mut tx = pool.begin().await?;
+    let customer=crate::database_api::json_rows(sqlx::query("SELECT id,customer_code,first_name,last_name,current_balance,credit_limit,is_active,deleted_at FROM customers WHERE id=?").bind(customer_id).fetch_all(&mut *tx).await?).map_err(AppError::from_legacy)?.into_iter().next().ok_or_else(|| AppError::NotFound("Customer was not found".into()))?;
+    let entries=crate::database_api::json_rows(sqlx::query("SELECT l.*,a.status AS payment_status,COALESCE(i.invoice_number,a.number,r.return_number,l.source_id) AS reference FROM customer_ledger l LEFT JOIN sales_invoices i ON l.kind='credit_sale' AND i.id=l.source_id LEFT JOIN account_entries a ON l.kind IN ('payment','void_payment') AND a.id=l.source_id LEFT JOIN sales_returns r ON l.kind='credit_return' AND r.id=l.source_id WHERE l.customer_id=? ORDER BY julianday(l.occurred_at),l.rowid").bind(customer_id).fetch_all(&mut *tx).await?).map_err(AppError::from_legacy)?;
+    tx.commit().await?;
     let aging = age_entries(&entries, chrono::Utc::now());
     Ok(Statement {
         customer: customer.into(),

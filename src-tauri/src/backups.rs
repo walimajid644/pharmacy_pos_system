@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 use sqlx::{Connection, Pool, Sqlite};
@@ -174,9 +175,11 @@ pub async fn create_backup(
 pub async fn backup_status(
     session: State<'_, SessionState>,
     app: AppHandle,
-) -> Result<BackupResult, String> {
-    current_actor(&session).await?;
-    let dir = backup_dir(&app)?;
+) -> AppResult<BackupResult> {
+    current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let dir = backup_dir(&app).map_err(AppError::from_legacy)?;
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let daily = dir.join(format!("pharmacy-{today}.db"));
     let valid = daily.is_file() && verify(&daily).await.is_ok();

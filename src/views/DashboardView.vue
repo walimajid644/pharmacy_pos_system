@@ -212,6 +212,9 @@ useDialogKeyboard(helpDialog, () => {
   min-height: 0;
   overflow: hidden;
 }
+.workspace-body :deep(.tool-header h1) {
+  display: none;
+}
 .workspace-body :deep(.pos-terminal) {
   height: 100%;
   min-height: 0;
@@ -297,30 +300,31 @@ useDialogKeyboard(helpDialog, () => {
 }
 .dashboard-overview :deep(.dashboard-footer) {
   display: grid;
-  grid-template-columns: repeat(var(--shortcut-count), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--shortcut-count), max-content);
+  justify-content: start;
   flex-shrink: 0;
-  padding: 4px 12px;
-  gap: 5px;
+  padding: 2px 7px;
+  gap: 3px;
 }
 .dashboard-overview :deep(.footer-btn) {
-  width: 100%;
+  width: max-content;
   min-width: 0;
-  height: 72px;
-  gap: 3px;
+  height: 43px;
+  gap: 2px;
   flex-direction: column;
   justify-content: center;
   text-align: center;
   white-space: normal;
-  padding: 3px 7px;
+  padding: 2px 4px;
   font:
-    11px/1.2 Arial,
+    9px/1.2 Arial,
     Tahoma,
     sans-serif;
-  min-height: 24px;
+  min-height: 14px;
   border-radius: var(--radius-sm);
 }
 .dashboard-overview :deep(.footer-icon) {
-  font-size: 24px;
-  height: 26px;
+  font-size: 14px;
+  height: 16px;
 }
 </style>

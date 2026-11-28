@@ -2,7 +2,7 @@
 import { useWorkspaceLabels } from '@/lib/workspaceLabels';
 const uiLabel = useWorkspaceLabels();
 
-import { ref, computed, type Ref } from 'vue';
+import { ref, computed, nextTick, type Ref } from 'vue';
 import { useElementSize } from '@vueuse/core';
 const previewViewport = ref<HTMLElement | null>(null);
 const previewPaper = ref<HTMLElement | null>(null);
@@ -15,6 +15,21 @@ const previewScale = computed(() =>
     (viewportSize.height.value - 12) / (paperSize.height.value || 1),
   ),
 );
+const isReceiptPreviewZoomed = ref(false);
+const zoomButton = ref<HTMLButtonElement | null>(null);
+const closeZoomButton = ref<HTMLButtonElement | null>(null);
+
+async function openZoomedPreview() {
+  isReceiptPreviewZoomed.value = true;
+  await nextTick();
+  closeZoomButton.value?.focus();
+}
+
+async function closeZoomedPreview() {
+  isReceiptPreviewZoomed.value = false;
+  await nextTick();
+  zoomButton.value?.focus();
+}
 
 import type { useSettingsForm } from '@/composables/useSettingsForm';
 
@@ -102,7 +117,7 @@ function clearLogo() {
             }}</span>
             <button
               type="button"
-              class="receipt-remove text-xs text-red-600 hover:text-red-800"
+              class="receipt-remove text-xs text-danger hover:text-danger-text"
               @click="clearLogo"
             >
               {{ pick('Remove', 'ہٹائیں') }}
@@ -183,8 +198,43 @@ function clearLogo() {
       </div>
     </div>
 
-    <div class="receipt-preview">
-      <div class="font-semibold mb-2">{{ pick('Receipt Preview', 'رسید کا نمونہ') }}</div>
+    <div
+      v-if="isReceiptPreviewZoomed"
+      class="receipt-preview-backdrop"
+      aria-hidden="true"
+      @click="closeZoomedPreview"
+    ></div>
+    <section
+      class="receipt-preview"
+      :class="{ 'receipt-preview--zoomed': isReceiptPreviewZoomed }"
+      :role="isReceiptPreviewZoomed ? 'dialog' : undefined"
+      :aria-modal="isReceiptPreviewZoomed || undefined"
+      :aria-label="
+        isReceiptPreviewZoomed ? pick('Zoomed receipt preview', 'رسید کا بڑا نمونہ') : undefined
+      "
+      @keydown.esc="isReceiptPreviewZoomed && closeZoomedPreview()"
+    >
+      <div class="receipt-preview-heading">
+        <div class="font-semibold">{{ pick('Receipt Preview', 'رسید کا نمونہ') }}</div>
+        <button
+          v-if="!isReceiptPreviewZoomed"
+          ref="zoomButton"
+          type="button"
+          class="receipt-preview-action"
+          @click="openZoomedPreview"
+        >
+          {{ pick('Zoom preview', 'نمونہ بڑا کریں') }}
+        </button>
+        <button
+          v-else
+          ref="closeZoomButton"
+          type="button"
+          class="receipt-preview-action"
+          @click="closeZoomedPreview"
+        >
+          {{ pick('Close preview', 'نمونہ بند کریں') }}
+        </button>
+      </div>
 
       <!-- Scrollable container for the receipt with increased height -->
       <div ref="previewViewport" class="receipt-preview-viewport">
@@ -429,13 +479,18 @@ function clearLogo() {
 
       <p class="text-xs text-gray-500 mt-3 text-center">
         {{
-          pick(
-            '80 mm receipt preview — fitted to the available space',
-            '۸۰ ملی میٹر رسید کا مکمل نمونہ دستیاب جگہ کے مطابق دکھایا گیا ہے',
-          )
+          isReceiptPreviewZoomed
+            ? pick(
+                '80 mm receipt preview — press Escape to close',
+                '۸۰ ملی میٹر رسید کا نمونہ — بند کرنے کے لیے Escape دبائیں',
+              )
+            : pick(
+                '80 mm receipt preview — fitted to the available space',
+                '۸۰ ملی میٹر رسید کا مکمل نمونہ دستیاب جگہ کے مطابق دکھایا گیا ہے',
+              )
         }}
       </p>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -458,6 +513,45 @@ function clearLogo() {
   border: 1px solid var(--border);
   background: var(--surface-secondary);
   border-radius: 6px;
+}
+.receipt-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.receipt-preview-action {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--color-primary-400);
+  border-radius: 4px;
+  background: var(--surface-card);
+  color: var(--selection-ink, var(--text-primary));
+  font-size: 11px;
+  font-weight: 600;
+}
+.receipt-preview-action:hover {
+  background: var(--color-primary-50);
+}
+.receipt-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgb(0 0 0 / 58%);
+}
+.receipt-preview--zoomed {
+  position: fixed;
+  inset: min(5vh, 32px) min(8vw, 96px);
+  z-index: 91;
+  grid-column: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 16px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 32%);
+}
+.receipt-preview--zoomed .receipt-preview-viewport {
+  min-height: 0;
 }
 .receipt-preview-viewport {
   position: relative;
@@ -524,6 +618,12 @@ function clearLogo() {
     grid-column: 1;
     grid-row: auto;
     min-height: 480px;
+  }
+  .receipt-preview--zoomed {
+    inset: 12px;
+    grid-column: auto;
+    min-height: 0;
+    padding: 12px;
   }
 }
 </style>

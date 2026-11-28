@@ -4,6 +4,7 @@ mod access;
 mod audit;
 mod backups;
 mod banking;
+#[path = "catalog/mod.rs"]
 mod catalog;
 mod commands;
 mod commercial;
@@ -13,18 +14,25 @@ mod database_api;
 mod decisions;
 mod diagnostics;
 mod digital_receipts;
+mod error;
+#[path = "expiry/mod.rs"]
 mod expiry;
 mod fbr;
+mod finance;
+mod inventory;
 mod models;
 mod openings;
+#[path = "purchase_orders/mod.rs"]
 mod purchase_orders;
 mod recovery;
 mod registers;
 mod restores;
+#[path = "sales/mod.rs"]
 mod sales;
 mod shifts;
 mod submissions;
 mod suggestions;
+#[path = "supplier_ledger/mod.rs"]
 mod supplier_ledger;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -103,50 +111,50 @@ fn dispatch(invoke: tauri::ipc::Invoke) -> bool {
         backups::create_backup,
         backups::backup_status,
         digital_receipts::open_whatsapp_receipt,
-        sales::checkout_sale,
-        sales::next_invoice_number,
+        sales::commands::checkout_sale,
+        sales::commands::next_invoice_number,
         credit::save_customer,
         credit::archive_customer,
         credit::customer_statement,
         audit::read_audit_log,
         controlled::controlled_sales_report,
         fbr::validate_fbr_sandbox,
-        catalog::preview_catalog_import,
-        catalog::import_catalog,
-        catalog::bulk_update_catalog,
+        catalog::commands::preview_catalog_import,
+        catalog::commands::import_catalog,
+        catalog::commands::bulk_update_catalog,
         registers::list_catalog_register,
         registers::save_catalog_register,
         openings::record_opening_balance,
-        banking::record_bank_transaction,
-        banking::record_income_entry,
-        banking::void_finance_posting,
-        banking::bank_statement,
-        banking::reconcile_bank_statement,
-        banking::assign_bank_voucher,
+        finance::banking::commands::record_bank_transaction,
+        finance::banking::commands::record_income_entry,
+        finance::banking::commands::void_finance_posting,
+        finance::banking::commands::bank_statement,
+        finance::banking::commands::reconcile_bank_statement,
+        finance::banking::commands::assign_bank_voucher,
         suggestions::purchase_suggestions,
         recovery::saved_sale,
         recovery::cashier_performance,
-        expiry::hold_batch,
-        expiry::resolve_batch_hold,
+        expiry::commands::hold_batch,
+        expiry::commands::resolve_batch_hold,
         commercial::record_account_entry,
         commercial::void_account_entry,
         commercial::save_commercial_document,
         commercial::cancel_commercial_document,
-        shifts::open_shift,
-        shifts::close_shift,
-        shifts::current_shift,
-        supplier_ledger::record_supplier_payment,
-        purchase_orders::save_purchase_order,
-        purchase_orders::receive_purchase_order,
-        purchase_orders::cancel_purchase_order,
-        submissions::submit_stock_adjustment,
-        submissions::submit_sales_return,
-        decisions::decide_stock_adjustment,
-        decisions::decide_sales_return,
-        decisions::add_product_batch,
-        commands::purchase_receive_enhanced::receive_purchase_with_details,
-        commands::purchase_receive_enhanced::get_next_purchase_invoice_number,
-        commands::purchase_receive_enhanced::search_products_for_purchase,
+        finance::shifts::commands::open_shift,
+        finance::shifts::commands::close_shift,
+        finance::shifts::commands::current_shift,
+        supplier_ledger::commands::record_supplier_payment,
+        purchase_orders::commands::save_purchase_order,
+        purchase_orders::commands::receive_purchase_order,
+        purchase_orders::commands::cancel_purchase_order,
+        inventory::commands::submit_stock_adjustment,
+        inventory::commands::submit_sales_return,
+        inventory::commands::decide_stock_adjustment,
+        inventory::commands::decide_sales_return,
+        inventory::commands::add_product_batch,
+        purchase_orders::commands::receive_purchase_with_details,
+        purchase_orders::commands::get_next_purchase_invoice_number,
+        purchase_orders::commands::search_products_for_purchase,
         access::current_permissions,
         access::read_user_rights,
         access::save_user_rights,

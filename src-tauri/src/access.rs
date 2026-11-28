@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{Pool, Row, Sqlite};
@@ -319,15 +320,20 @@ pub fn handle(invoke: tauri::ipc::Invoke) -> bool {
 pub async fn current_permissions(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
-) -> Result<Value, String> {
-    let actor = current_actor(&session).await?;
-    let pool = crate::database_api::pool(&instances).await?;
-    let permissions = effective(&pool, &actor).await?;
+) -> AppResult<Value> {
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let permissions = effective(&pool, &actor)
+        .await
+        .map_err(AppError::from_legacy)?;
     let role: String = sqlx::query_scalar("SELECT role FROM users WHERE id=?")
         .bind(actor)
         .fetch_one(&pool)
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
     Ok(json!({"role":role,"permissions":permissions}))
 }
 #[tauri::command]
@@ -335,41 +341,41 @@ pub async fn read_user_rights(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
     user_id: String,
-) -> Result<Value, String> {
-    read_rights(
-        &crate::database_api::pool(&instances).await?,
-        &current_actor(&session).await?,
-        &user_id,
-    )
-    .await
+) -> AppResult<Value> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    read_rights(&pool, &actor, &user_id).await
 }
-async fn read_rights(pool: &Pool<Sqlite>, actor: &str, user: &str) -> Result<Value, String> {
-    require(pool, actor, "users.manage").await?;
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+async fn read_rights(pool: &Pool<Sqlite>, actor: &str, user: &str) -> AppResult<Value> {
+    require(pool, actor, "users.manage")
+        .await
+        .map_err(AppError::from_legacy)?;
+    let mut tx = pool.begin().await?;
     let row =
         sqlx::query("SELECT role,full_name,username FROM users WHERE id=? AND deleted_at IS NULL")
             .bind(user)
             .fetch_optional(&mut *tx)
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or("User not found")?;
+            .await?
+            .ok_or_else(|| AppError::NotFound("User not found".into()))?;
     let role: String = row.get("role");
     let revision: i64 = sqlx::query_scalar(
         "SELECT COALESCE((SELECT revision FROM user_access_revisions WHERE user_id=?),0)",
     )
     .bind(user)
     .fetch_one(&mut *tx)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
     let denied: HashSet<String> =
         sqlx::query_scalar("SELECT permission FROM user_permissions WHERE user_id=? AND allowed=0")
             .bind(user)
             .fetch_all(&mut *tx)
-            .await
-            .map_err(|e| e.to_string())?
+            .await?
             .into_iter()
             .collect();
-    tx.commit().await.map_err(|e| e.to_string())?;
+    tx.commit().await?;
     let entries:Vec<Value>=CATALOG.iter().map(|(key,label,roles)|json!({"key":key,"label":label,"eligible":mask(&role)&roles!=0,"allowed":mask(&role)&roles!=0&&(role=="admin"||!denied.contains(*key))})).collect();
     Ok(
         json!({"userId":user,"name":row.get::<String,_>("full_name"),"username":row.get::<String,_>("username"),"role":role,"revision":revision,"entries":entries}),
@@ -494,14 +500,21 @@ pub async fn read_login_history(
     to_date: String,
     query: String,
     event: String,
-) -> Result<Value, String> {
-    let pool = crate::database_api::pool(&instances).await?;
-    require(&pool, &current_actor(&session).await?, "security.history").await?;
-    crate::banking::date(&to_date)?;
+) -> AppResult<Value> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    require(&pool, &actor, "security.history")
+        .await
+        .map_err(AppError::from_legacy)?;
+    crate::banking::date(&to_date).map_err(AppError::Validation)?;
     if !from_date.is_empty() {
-        crate::banking::date(&from_date)?;
+        crate::banking::date(&from_date).map_err(AppError::Validation)?;
         if from_date > to_date {
-            return Err("Check the date range".into());
+            return Err(AppError::Validation("Check the date range".into()));
         }
     }
     let term = format!(
@@ -513,9 +526,9 @@ pub async fn read_login_history(
             .replace('_', "\\_")
     );
     let rows=sqlx::query("SELECT * FROM login_events WHERE date(occurred_at,'localtime')>=? AND date(occurred_at,'localtime')<=? AND username LIKE ? ESCAPE '\\' AND (?='' OR event=?) ORDER BY occurred_at DESC,id DESC LIMIT 1001")
-  .bind(from_date).bind(to_date).bind(term).bind(&event).bind(&event).fetch_all(&pool).await.map_err(|e|e.to_string())?;
+  .bind(from_date).bind(to_date).bind(term).bind(&event).bind(&event).fetch_all(&pool).await?;
     let truncated = rows.len() > 1000;
-    let mut rows = crate::database_api::json_rows(rows)?;
+    let mut rows = crate::database_api::json_rows(rows).map_err(AppError::from_legacy)?;
     rows.truncate(1000);
     Ok(json!({"entries":rows,"truncated":truncated}))
 }

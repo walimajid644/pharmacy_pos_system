@@ -39,13 +39,6 @@ const tasks = [
     roles: ['admin', 'manager'],
   },
   {
-    path: '/',
-    en: 'Dashboard',
-    ur: 'ڈیش بورڈ',
-    color: 'var(--color-primary)',
-    roles: ['admin', 'manager', 'cashier', 'accountant'],
-  },
-  {
     path: '/daily-closing',
     en: 'Daily Closing',
     ur: 'روزانہ بندش',
@@ -66,7 +59,11 @@ const visibleTasks = computed(() =>
 </script>
 
 <template>
-  <nav class="dashboard-tasks" :aria-label="pick('Main tasks', 'اہم کام')">
+  <nav
+    class="dashboard-tasks"
+    :style="{ '--task-count': visibleTasks.length }"
+    :aria-label="pick('Main tasks', 'اہم کام')"
+  >
     <button
       v-for="task in visibleTasks"
       :key="task.path"
@@ -88,8 +85,9 @@ const visibleTasks = computed(() =>
 
 <style scoped>
 .dashboard-tasks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--task-count), minmax(0, 1fr));
+  min-width: 0;
   gap: 0.65rem;
 }
 .task-card {

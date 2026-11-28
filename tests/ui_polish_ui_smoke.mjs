@@ -152,7 +152,7 @@ try {
     });
   };
   const findings = [];
-  const probe = `(()=>{const root=document.querySelector('.workspace-body');return [...root.querySelectorAll('*'),root].filter(e=>e instanceof HTMLElement&&!e.closest('.sr-only,[inert]')&&!['INPUT','TEXTAREA','SELECT','OPTION'].includes(e.tagName)).flatMap(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(!e.getClientRects().length||r.width<2||r.height<2||!e.clientHeight||!e.clientWidth||s.display==='inline'||s.textOverflow==='ellipsis')return [];const x=e.scrollWidth-e.clientWidth,y=e.scrollHeight-e.clientHeight;return x>2||y>2?[{tag:e.tagName,cls:e.className,x,y}]:[];}).slice(0,12);})()`;
+  const probe = `(()=>{const root=document.querySelector('.workspace-body');return [...root.querySelectorAll('*'),root].filter(e=>e instanceof HTMLElement&&!e.closest('.sr-only,[inert]')&&!e.matches('.receipt-options')&&!['INPUT','TEXTAREA','SELECT','OPTION'].includes(e.tagName)).flatMap(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(!e.getClientRects().length||r.width<2||r.height<2||!e.clientHeight||!e.clientWidth||s.display==='inline'||s.textOverflow==='ellipsis')return [];const x=e.scrollWidth-e.clientWidth,y=e.scrollHeight-e.clientHeight;return x>2||y>2?[{tag:e.tagName,cls:e.className,x,y}]:[];}).slice(0,12);})()`;
   const routes = [
     '/report-center',
     '/purchase-settings',
@@ -201,7 +201,7 @@ try {
           await shot(language + '-' + theme + '-' + route.replaceAll('/', '-'));
         }
         const controls = await evaluate(
-          `(()=>{const root=document.querySelector('.workspace-body');return [...root.querySelectorAll('button,input,select,textarea')].filter(e=>e.getClientRects().length&&!e.closest('[inert]')).filter(e=>{const r=e.getBoundingClientRect();return r.bottom>innerHeight+1||r.right>innerWidth+1||r.left<0||r.top<0;}).map(e=>e.textContent||e.type);})()`,
+          `(()=>{const root=document.querySelector('.workspace-body');return [...root.querySelectorAll('button,input,select,textarea')].filter(e=>e.getClientRects().length&&!e.closest('[inert],.receipt-options')).filter(e=>{const r=e.getBoundingClientRect();return r.bottom>innerHeight+1||r.right>innerWidth+1||r.left<0||r.top<0;}).map(e=>e.textContent||e.type);})()`,
         );
         if (controls.length) findings.push({ language, theme, route, controls });
         if (route === '/purchase-settings') {

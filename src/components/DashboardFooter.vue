@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useI18n } from '@/lib/i18n';
 import NavIcon from '@/components/ui/NavIcon.vue';
+import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue';
 import type { UserRole } from '@/lib/types';
 
 const router = useRouter();
 const auth = useAuthStore();
 const { pick } = useI18n();
+const showContactForm = ref(false);
+const initialContactRole = computed(() => (auth.can('customers.write') ? 'client' : 'supplier'));
 
-const links = [
+const links: Array<{ path: string; en: string; ur: string; roles?: UserRole[] }> = [
   {
     path: '/payments',
     en: 'Receipts',
@@ -30,16 +33,9 @@ const links = [
     roles: ['admin', 'manager', 'cashier'],
   },
   {
-    path: '/customers',
-    en: 'Clients',
-    ur: 'گاہک',
-    roles: ['admin', 'manager', 'cashier'],
-  },
-  {
-    path: '/suppliers',
-    en: 'Suppliers',
-    ur: 'سپلائرز',
-    roles: ['admin', 'manager'],
+    path: 'add-contact',
+    en: 'Add Customer / Supplier',
+    ur: 'گاہک / سپلائر شامل کریں',
   },
   {
     path: '/sales-history',
@@ -68,7 +64,11 @@ const links = [
 ];
 
 const visibleLinks = computed(() =>
-  links.filter((l) => auth.hasRole(l.roles as UserRole[]) && auth.canRoute(l.path)),
+  links.filter((link) =>
+    link.path === 'add-contact'
+      ? auth.can('customers.write') || auth.can('suppliers.write')
+      : !!link.roles && auth.hasRole(link.roles) && auth.canRoute(link.path),
+  ),
 );
 </script>
 
@@ -85,14 +85,19 @@ const visibleLinks = computed(() =>
       type="button"
       class="footer-btn"
       :data-path="link.path"
-      @click="router.push(link.path)"
+      @click="link.path === 'add-contact' ? (showContactForm = true) : router.push(link.path)"
     >
       <span class="footer-icon" aria-hidden="true"
-        ><NavIcon :name="link.path === '/' ? 'home' : link.path"
+        ><NavIcon :name="link.path === 'add-contact' ? 'customers' : link.path"
       /></span>
       <span class="footer-label">{{ pick(link.en, link.ur) }}</span>
     </button>
   </footer>
+  <ContactFormDialog
+    v-if="showContactForm"
+    v-model:open="showContactForm"
+    :initial-role="initialContactRole"
+  />
 </template>
 
 <style scoped>

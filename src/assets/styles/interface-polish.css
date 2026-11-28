@@ -1,0 +1,68 @@
+/* Shared interaction and hierarchy refinements; color stays owned by app tokens. */
+#app :is(button, a, [role='button'], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary-400) 22%, transparent);
+}
+
+#app :is(input, select, textarea)[aria-invalid='true']:focus-visible,
+#app input:invalid:not(:placeholder-shown):focus-visible {
+  outline-color: var(--color-danger);
+  box-shadow: var(--shadow-focus-danger);
+}
+
+#app :is(button, a, [role='button']):not(:disabled):not([aria-disabled='true']) {
+  text-underline-offset: 0.16em;
+}
+
+#app
+  button:not(:disabled):not([aria-disabled='true']):not(.ui-button):not(.btn):not(.stat-card):not(
+    .task-card
+  ):hover {
+  border-color: var(--color-primary-400);
+}
+
+#app :is(input, select, textarea):not(:disabled):not([aria-invalid='true']):hover {
+  border-color: var(--border-strong);
+}
+
+#app a:not([role='button']):hover {
+  text-decoration: underline;
+}
+
+#app :is(button, a, [role='button']):not(:disabled):not([aria-disabled='true']):active {
+  transform: translateY(1px);
+}
+
+#app :is(.tool-header, .view-header, .inventory-header, .workspace-titlebar, .dashboard-header) {
+  gap: var(--space-3);
+}
+
+#app
+  :is(.tool-header, .view-header, .inventory-header, .workspace-titlebar, .dashboard-header)
+  :is(h1, h2, h3) {
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+#app
+  :is(.tool-header, .view-header, .inventory-header, .workspace-titlebar, .dashboard-header)
+  :is(p, small) {
+  line-height: var(--leading-snug);
+}
+
+#app :is(input, select, textarea)::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+#app :is(table, .stat-card, .money-value, .number-display) {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app :is(button, a, [role='button']):active {
+    transform: none;
+  }
+}

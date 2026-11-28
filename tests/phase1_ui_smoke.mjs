@@ -118,8 +118,8 @@ try {
   await open('/');
   await until("document.querySelector('.alerts-table tbody tr')!==null");
   inside(await evaluate(rect('.alerts-card')), 'dashboard alerts');
-  assert.equal(await evaluate("document.querySelectorAll('.dashboard-tasks button').length"), 5);
-  assert.equal(await evaluate("document.querySelectorAll('.dashboard-footer button').length"), 5);
+  assert.equal(await evaluate("document.querySelectorAll('.dashboard-tasks button').length"), 6);
+  assert.equal(await evaluate("document.querySelectorAll('.dashboard-footer button').length"), 8);
   await shot('dashboard-1024x600');
   results.push('Dashboard metrics, task shortcuts, footer links and alerts fit 1024x600');
   await evaluate(
@@ -307,7 +307,7 @@ try {
   );
   assert.equal(
     await evaluate("getComputedStyle(document.querySelector('.pos-summary-total strong')).color"),
-    'rgb(110, 231, 183)',
+    'rgb(131, 200, 179)',
   );
   await shot('pos-dark-1024x600');
   await evaluate(

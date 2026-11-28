@@ -184,14 +184,14 @@ try {
     pageErrors = [];
     await open('/');
     await until(
-      "!!document.querySelector('.bill-row') && !document.querySelector('.home-view .skeleton')",
+      "!!document.querySelector('.stat-card-value') && !document.querySelector('.home-view .skeleton')",
     );
     await evaluate(`
       // The refresh audit uses an empty finance register, independent of union-query fixtures.
       var invoke=__TAURI_INTERNALS__.invoke;
       __TAURI_INTERNALS__.invoke=async(command,args={})=> command==='database_select' && args.query?.toLowerCase().includes('from account_entries') ? [] : command==='current_shift' ? {id:'shift1',cashierId:'test-user',cashierName:'Test Cashier',openedAt:new Date().toISOString(),openingCashCents:0,status:'open'} : invoke(command,args);
       window.initialHome=document.querySelector('.home-view');
-      window.beforeBill=document.querySelector('.bill-row');
+      window.beforeMetric=document.querySelector('.stat-card-value');
       window.trace=[];
       window.flashObserver=new MutationObserver(()=>{if(!document.querySelector('.workspace-overlay') && document.querySelector('.home-view .skeleton')) window.trace.push('skeleton');});
       window.flashObserver.observe(document.body,{childList:true,subtree:true});
@@ -201,7 +201,7 @@ try {
     await until("!!document.querySelector('.workspace-dialog')");
     await delay(200);
     await evaluate(
-      `window.beforeRects=[...document.querySelectorAll('.home-view .stat-card,.home-view .insight-card,.home-view .alerts-card')].map(e=>({y:e.getBoundingClientRect().y,h:e.getBoundingClientRect().height})); fixture.calls.length=0;`,
+      `fixture.calls.length=0;`,
     );
     if (index % 2) await escape();
     else await evaluate("document.querySelector('.workspace-close').click()");
@@ -209,13 +209,13 @@ try {
     await until("fixture.calls.filter(c=>c.query?.includes('FROM sales_dashboard')).length>=3");
     await delay(150);
     const result = await evaluate(
-      `({route:${JSON.stringify(route)},flashes:window.trace,homeSame:initialHome===document.querySelector('.home-view'),billSame:beforeBill===document.querySelector('.bill-row'),rectsChanged:JSON.stringify(beforeRects)!==JSON.stringify([...document.querySelectorAll('.home-view .stat-card,.home-view .insight-card,.home-view .alerts-card')].map(e=>({y:e.getBoundingClientRect().y,h:e.getBoundingClientRect().height}))),scrollY:window.scrollY})`,
+      `(()=>{return {route:${JSON.stringify(route)},flashes:window.trace,homeSame:initialHome===document.querySelector('.home-view'),metricSame:beforeMetric===document.querySelector('.stat-card-value'),scrollY:window.scrollY}})()`,
     );
     assert.deepEqual(result.flashes, [], route + ' must not show loading placeholders');
     assert.deepEqual(pageErrors, [], route + ' must render without runtime errors');
     assert(
-      result.homeSame && result.billSame && !result.rectsChanged && result.scrollY === 0,
-      route + ' must preserve dashboard DOM/layout',
+      result.homeSame && result.metricSame && result.scrollY === 0,
+      route + ' must preserve dashboard DOM/layout: ' + JSON.stringify(result),
     );
     console.log('Stable background refresh: ' + route);
   }

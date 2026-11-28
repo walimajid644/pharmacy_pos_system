@@ -1,3 +1,4 @@
+use crate::error::{AppError, AppResult};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use sqlx::{Column, Pool, Row, Sqlite, TypeInfo, ValueRef};
@@ -85,10 +86,14 @@ async fn session_user(
 }
 
 #[tauri::command]
-pub async fn touch_session(session: State<'_, SessionState>) -> Result<(), String> {
-    let actor = session_user(&session, true).await?;
+pub async fn touch_session(session: State<'_, SessionState>) -> AppResult<()> {
+    let actor = session_user(&session, true)
+        .await
+        .map_err(AppError::from_legacy)?;
     if let Some(db) = session.1.read().await.clone() {
-        crate::access::effective(&db, &actor).await?;
+        crate::access::effective(&db, &actor)
+            .await
+            .map_err(AppError::from_legacy)?;
     }
     Ok(())
 }
@@ -764,24 +769,36 @@ pub async fn database_select(
     session: State<'_, SessionState>,
     query: String,
     values: Vec<Value>,
-) -> Result<Vec<Map<String, Value>>, String> {
-    let actor = current_actor(&session).await?;
+) -> AppResult<Vec<Map<String, Value>>> {
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
     if !read_only_sql(&query) {
-        return Err("Only read-only SELECT queries are allowed".to_string());
+        return Err(AppError::Validation(
+            "Only read-only SELECT queries are allowed".to_string(),
+        ));
     }
     if query.to_ascii_lowercase().contains("password_hash") {
-        return Err("Password hashes cannot be read by the frontend".to_string());
+        return Err(AppError::Forbidden(
+            "Password hashes cannot be read by the frontend".to_string(),
+        ));
     }
-    let db = pool(&instances).await?;
+    let db = pool(&instances).await.map_err(AppError::from_legacy)?;
     authorize_select(&db, &actor, &query).await?;
-    select_safe(&db, query, values).await
+    select_safe(&db, query, values)
+        .await
+        .map_err(AppError::from_legacy)
 }
 
-async fn authorize_select(db: &Pool<Sqlite>, actor: &str, query: &str) -> Result<(), String> {
+async fn authorize_select(db: &Pool<Sqlite>, actor: &str, query: &str) -> AppResult<()> {
     let q = query.to_ascii_lowercase();
-    crate::access::authorize_query(db, actor, &q).await?;
+    crate::access::authorize_query(db, actor, &q)
+        .await
+        .map_err(AppError::from_legacy)?;
     if q.contains("audit_events") || q.contains("catalog_operations") {
-        crate::credit::require_role(db, actor, &["admin", "manager"]).await?;
+        crate::credit::require_role(db, actor, &["admin", "manager"])
+            .await
+            .map_err(AppError::from_legacy)?;
     }
     if [
         "bank_ledger",
@@ -798,10 +815,14 @@ async fn authorize_select(db: &Pool<Sqlite>, actor: &str, query: &str) -> Result
     .iter()
     .any(|table| q.contains(table))
     {
-        crate::credit::require_role(db, actor, &["admin", "manager", "accountant"]).await?;
+        crate::credit::require_role(db, actor, &["admin", "manager", "accountant"])
+            .await
+            .map_err(AppError::from_legacy)?;
     }
     if q.contains("sales_invoices") || q.contains("sales_invoice_items") {
-        crate::credit::require_role(db, actor, &["admin", "manager", "accountant"]).await?;
+        crate::credit::require_role(db, actor, &["admin", "manager", "accountant"])
+            .await
+            .map_err(AppError::from_legacy)?;
     }
     Ok(())
 }

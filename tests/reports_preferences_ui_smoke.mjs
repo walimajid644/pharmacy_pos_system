@@ -201,8 +201,16 @@ try {
   await click('Save & Update Stock');
   assert.equal(await evaluate('receipts.length'), 0);
   await field('input[aria-label="Distributor bill number"]', 'DIST-TEST');
-  await field('input[aria-label^="Batch number"]', 'B-TEST');
-  await field('input[aria-label^="Expiry date"]', '2099-12-31');
+  await field('input[aria-label="Batch number for Test medicine"]', 'B-TEST');
+  await field('input[aria-label="Expiry date for Test medicine"]', '2099-12-31');
+  assert.equal(
+    await evaluate('document.querySelector("input[aria-label=\\\"Batch number for Test medicine\\\"]").value'),
+    'B-TEST',
+  );
+  assert.equal(
+    await evaluate('document.querySelector("input[aria-label=\\\"Expiry date for Test medicine\\\"]").value'),
+    '2099-12-31',
+  );
   await fits('.purchase-receive-enhanced');
   await shot('purchase-receive-1024');
   await click('Save & Update Stock');

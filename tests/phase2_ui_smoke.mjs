@@ -132,8 +132,9 @@ try {
   await until("window.printedText?.includes('Saved Medicine')");
   assert(
     await evaluate(
-      "window.printedText.includes('Rs 7.00')&&!window.printedText.includes('Test medicine')",
+      "window.printedText.includes('Saved Medicine')&&window.printedText.includes('7.00')&&!window.printedText.includes('Test medicine')",
     ),
+    `Reprinted receipt must use saved invoice data, not the live cart: ${JSON.stringify(await evaluate('window.printedText'))}`,
   );
   await evaluate(
     "[...document.querySelectorAll('.saved-sale-actions button')].find(b=>b.textContent.includes('WhatsApp')).click()",

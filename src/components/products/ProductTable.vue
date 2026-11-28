@@ -124,30 +124,92 @@ function isLowStock(product: Product) {
               <div class="inline-flex gap-1">
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
+                  :icon="true"
                   permission="stock.batches"
+                  :aria-label="`${pick('Batches', 'بیچ')} — ${product.name}`"
+                  :title="`${pick('Batches', 'بیچ')} — ${product.name}`"
                   @click="emit('batches', product)"
                 >
-                  {{ pick('Batches', 'بیچ') }}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-4 w-4"
+                  >
+                    <path d="m12 3 8 4-8 4-8-4 8-4Z" />
+                    <path d="m4 12 8 4 8-4M4 17l8 4 8-4" />
+                  </svg>
                 </Button>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
+                  :icon="true"
                   permission="catalog.write"
+                  :aria-label="`${pick('Edit', 'تدوین')} — ${product.name}`"
+                  :title="`${pick('Edit', 'تدوین')} — ${product.name}`"
                   @click="emit('edit', product)"
                 >
-                  {{ pick('Edit', 'تدوین') }}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-4 w-4"
+                  >
+                    <path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" />
+                  </svg>
                 </Button>
-                <Button variant="ghost" size="sm" @click="emit('label', product)">
-                  {{ pick('Label', 'لیبل') }}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  :icon="true"
+                  :aria-label="`${pick('Label', 'لیبل')} — ${product.name}`"
+                  :title="`${pick('Label', 'لیبل')} — ${product.name}`"
+                  @click="emit('label', product)"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-4 w-4"
+                  >
+                    <path d="M3 7V4h3l14 14-3 3L3 7Z" />
+                    <circle cx="7.5" cy="7.5" r="1" />
+                  </svg>
                 </Button>
                 <Button
                   variant="danger"
-                  size="sm"
+                  size="xs"
+                  :icon="true"
                   permission="catalog.write"
+                  :aria-label="`${pick('Delete', 'حذف')} — ${product.name}`"
+                  :title="`${pick('Delete', 'حذف')} — ${product.name}`"
                   @click="emit('delete', product)"
                 >
-                  {{ pick('Delete', 'حذف') }}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="h-4 w-4"
+                  >
+                    <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                  </svg>
                 </Button>
               </div>
             </td>

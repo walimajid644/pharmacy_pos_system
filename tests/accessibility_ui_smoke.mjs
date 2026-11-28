@@ -109,6 +109,7 @@ try {
 
   const axe = await readFile('node_modules/axe-core/axe.min.js', 'utf8');
   const scans = [];
+  const topDialog = `([...document.querySelectorAll('[role="dialog"]')].sort((a,b)=>(Number.parseInt(getComputedStyle(b).zIndex)||0)-(Number.parseInt(getComputedStyle(a).zIndex)||0))[0])`;
   for (const view of [
     '/login',
     '/pos',
@@ -143,23 +144,21 @@ try {
     await until(`document.querySelectorAll('[role="dialog"]').length === ${parentDialogs + 1}`);
     await delay(200);
     const result = await evaluate(
-      `axe.run([...document.querySelectorAll('[role="dialog"]')].at(-1), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) })), incomplete: r.incomplete.map(v => ({ id: v.id, nodes: v.nodes.length })) }))`,
+      `axe.run(${topDialog}, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }).then(r => ({ violations: r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) })), incomplete: r.incomplete.map(v => ({ id: v.id, nodes: v.nodes.length })) }))`,
     );
     scans.push({ view: view + ':create-dialog', ...result });
     await writeFile(path.join(out, 'progress.json'), JSON.stringify(scans, null, 2));
-    assert(
-      await evaluate(
-        `[...document.querySelectorAll('[role="dialog"]')].at(-1).contains(document.activeElement)`,
-      ),
-      'Opening dialog moves focus inside',
+    const focusState = await evaluate(
+      `(()=>{const root=${topDialog},active=document.activeElement;return {inside:root.contains(active),active:active?.outerHTML?.slice(0,240),dialog:root?.getAttribute('aria-label'),controls:[...root.querySelectorAll('input,button,select')].map(e=>({id:e.id,disabled:e.disabled,visible:!!e.getClientRects().length}))}})()`,
     );
+    assert(focusState.inside, 'Opening dialog moves focus inside: ' + JSON.stringify(focusState));
     await evaluate(
-      `(()=>{const root=[...document.querySelectorAll('[role="dialog"]')].at(-1);const controls=[...root.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')].filter(e=>e.getClientRects().length);controls.at(-1).focus()})()`,
+      `(()=>{const root=${topDialog};const controls=[...root.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')].filter(e=>e.getClientRects().length);controls.at(-1).focus()})()`,
     );
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', windowsVirtualKeyCode: 9 });
     assert(
       await evaluate(
-        `[...document.querySelectorAll('[role="dialog"]')].at(-1).contains(document.activeElement)`,
+        `${topDialog}.contains(document.activeElement)`,
       ),
       'Tab stays within dialog',
     );

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@/lib/i18n';
-import type { AlertTab, LowStockItem, NearExpiryItem } from '@/lib/dashboardTypes';
+import type { LowStockItem, NearExpiryItem } from '@/lib/dashboardTypes';
 import CompactPages from '@/components/ui/CompactPages.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Card from '@/components/ui/Card.vue';
@@ -8,7 +8,6 @@ import Button from '@/components/ui/Button.vue';
 import BilingualText from '@/components/ui/BilingualText.vue';
 
 defineProps<{
-  activeTab: AlertTab;
   loading: boolean;
   lowStockCount: number;
   nearExpiryCount: number;
@@ -16,7 +15,7 @@ defineProps<{
   nearExpiryItems: NearExpiryItem[];
   canManageProducts: boolean;
 }>();
-const emit = defineEmits<{ tab: [tab: AlertTab]; products: []; expiry: [batchId: string] }>();
+const emit = defineEmits<{ products: []; expiry: [batchId: string] }>();
 const { pick, formatNumber, formatDate } = useI18n();
 function getDaysUntilExpiry(expiryDate: string): number {
   const expiry = new Date(`${expiryDate.slice(0, 10)}T00:00:00`);
@@ -41,39 +40,15 @@ function getExpiryText(days: number): string {
 </script>
 
 <template>
-  <Card class="alerts-card">
-    <div class="alerts-header">
-      <h3 class="heading-3">
-        {{ pick('Inventory alerts', 'انوینٹری انتباہات') }}
-      </h3>
-
-      <!-- Tabs -->
-      <div class="alert-tabs">
-        <button
-          @click="emit('tab', 'lowStock')"
-          class="alert-tab"
-          :class="{ 'alert-tab-active': activeTab === 'lowStock' }"
-        >
-          <Badge :variant="lowStockCount > 0 ? 'warning' : 'neutral'" :dot="lowStockCount > 0">
-            <BilingualText textKey="low_stock_items" />
-            ({{ formatNumber(lowStockCount) }})
-          </Badge>
-        </button>
-        <button
-          @click="emit('tab', 'nearExpiry')"
-          class="alert-tab"
-          :class="{ 'alert-tab-active': activeTab === 'nearExpiry' }"
-        >
-          <Badge :variant="nearExpiryCount > 0 ? 'warning' : 'neutral'" :dot="nearExpiryCount > 0">
-            <BilingualText textKey="near_expiry_items" />
-            ({{ formatNumber(nearExpiryCount) }})
-          </Badge>
-        </button>
+  <div class="alerts-grid">
+    <Card class="alerts-card">
+      <div class="alerts-header">
+        <h3 class="heading-3"><BilingualText textKey="low_stock_items" /></h3>
+        <Badge :variant="lowStockCount > 0 ? 'warning' : 'neutral'" :dot="lowStockCount > 0">
+          {{ formatNumber(lowStockCount) }}
+        </Badge>
       </div>
-    </div>
-
-    <!-- Low Stock Tab -->
-    <div v-if="activeTab === 'lowStock'" class="alerts-content">
+      <div class="alerts-content">
       <div v-if="loading" class="loading-state">
         <div class="skeleton"></div>
         <div class="skeleton"></div>
@@ -131,10 +106,17 @@ function getExpiryText(days: number): string {
           </tbody>
         </table>
       </CompactPages>
-    </div>
+      </div>
+    </Card>
 
-    <!-- Near Expiry Tab -->
-    <div v-if="activeTab === 'nearExpiry'" class="alerts-content">
+    <Card class="alerts-card">
+      <div class="alerts-header">
+        <h3 class="heading-3"><BilingualText textKey="near_expiry_items" /></h3>
+        <Badge :variant="nearExpiryCount > 0 ? 'warning' : 'neutral'" :dot="nearExpiryCount > 0">
+          {{ formatNumber(nearExpiryCount) }}
+        </Badge>
+      </div>
+      <div class="alerts-content">
       <div v-if="loading" class="loading-state">
         <div class="skeleton"></div>
         <div class="skeleton"></div>
@@ -196,8 +178,9 @@ function getExpiryText(days: number): string {
           </tbody>
         </table>
       </CompactPages>
-    </div>
-  </Card>
+      </div>
+    </Card>
+  </div>
 </template>
 
 <style scoped>
@@ -207,6 +190,13 @@ function getExpiryText(days: number): string {
   flex-direction: column;
   padding: 0;
   overflow: hidden;
+}
+
+.alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
 }
 
 .alerts-header {
@@ -326,11 +316,6 @@ function getExpiryText(days: number): string {
     min-height: 0;
   }
 
-  .alerts-card {
-    display: flex;
-    flex-direction: column;
-  }
-
   .alerts-header {
     flex-shrink: 0;
   }
@@ -342,14 +327,8 @@ function getExpiryText(days: number): string {
 }
 
 @media (max-width: 768px) {
-  .alerts-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .alert-tabs {
-    width: 100%;
-    overflow-x: auto;
+  .alerts-grid {
+    grid-template-columns: 1fr;
   }
 
   .alerts-table {

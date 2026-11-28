@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, json_rows, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sqlx::{Pool, Sqlite};
@@ -20,27 +21,32 @@ pub struct AuditPage {
     types: Vec<String>,
     users: Vec<Map<String, Value>>,
 }
-async fn read(pool: &Pool<Sqlite>, actor: &str, r: AuditRequest) -> Result<AuditPage, String> {
-    crate::credit::require_role(pool, actor, &["admin", "manager"]).await?;
+async fn read(pool: &Pool<Sqlite>, actor: &str, r: AuditRequest) -> AppResult<AuditPage> {
+    crate::credit::require_role(pool, actor, &["admin", "manager"])
+        .await
+        .map_err(AppError::from_legacy)?;
     if r.offset < 0 || r.offset > 10_000_000 {
-        return Err("Invalid page".into());
+        return Err(AppError::Validation("Invalid page".into()));
     }
     for date in [&r.start, &r.end].into_iter().flatten() {
-        chrono::DateTime::parse_from_rfc3339(date).map_err(|_| "Choose valid dates")?;
+        chrono::DateTime::parse_from_rfc3339(date)
+            .map_err(|_| AppError::Validation("Choose valid dates".into()))?;
     }
     if let (Some(start), Some(end)) = (&r.start, &r.end) {
         if chrono::DateTime::parse_from_rfc3339(start).unwrap()
             >= chrono::DateTime::parse_from_rfc3339(end).unwrap()
         {
-            return Err("End date must follow start date".into());
+            return Err(AppError::Validation(
+                "End date must follow start date".into(),
+            ));
         }
     }
     if r.event_type.as_deref().unwrap_or("").len() > 80
         || r.actor_id.as_deref().unwrap_or("").len() > 100
     {
-        return Err("Invalid audit filter".into());
+        return Err(AppError::Validation("Invalid audit filter".into()));
     }
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = pool.begin().await?;
     let filter="(? IS NULL OR julianday(e.occurred_at)>=julianday(?)) AND (? IS NULL OR julianday(e.occurred_at)<julianday(?)) AND (? IS NULL OR e.event_type=?) AND (? IS NULL OR e.actor_id=?)";
     let count = format!("SELECT COUNT(*) FROM audit_events e WHERE {filter}");
     let total: i64 = sqlx::query_scalar(&count)
@@ -53,8 +59,7 @@ async fn read(pool: &Pool<Sqlite>, actor: &str, r: AuditRequest) -> Result<Audit
         .bind(&r.actor_id)
         .bind(&r.actor_id)
         .fetch_one(&mut *tx)
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
     let query=format!("SELECT e.*,u.full_name AS actor_name FROM audit_events e LEFT JOIN users u ON u.id=e.actor_id WHERE {filter} ORDER BY julianday(e.occurred_at) DESC,e.rowid DESC LIMIT 100 OFFSET ?");
     let events = json_rows(
         sqlx::query(&query)
@@ -68,16 +73,15 @@ async fn read(pool: &Pool<Sqlite>, actor: &str, r: AuditRequest) -> Result<Audit
             .bind(&r.actor_id)
             .bind(r.offset)
             .fetch_all(&mut *tx)
-            .await
-            .map_err(|e| e.to_string())?,
-    )?;
+            .await?,
+    )
+    .map_err(AppError::from_legacy)?;
     let types =
         sqlx::query_scalar("SELECT DISTINCT event_type FROM audit_events ORDER BY event_type")
             .fetch_all(&mut *tx)
-            .await
-            .map_err(|e| e.to_string())?;
-    let users=json_rows(sqlx::query("SELECT DISTINCT u.id,u.full_name FROM users u JOIN audit_events e ON e.actor_id=u.id ORDER BY u.full_name").fetch_all(&mut *tx).await.map_err(|e|e.to_string())?)?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+            .await?;
+    let users=json_rows(sqlx::query("SELECT DISTINCT u.id,u.full_name FROM users u JOIN audit_events e ON e.actor_id=u.id ORDER BY u.full_name").fetch_all(&mut *tx).await?).map_err(AppError::from_legacy)?;
+    tx.commit().await?;
     Ok(AuditPage {
         events,
         total,
@@ -90,13 +94,14 @@ pub async fn read_audit_log(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
     request: AuditRequest,
-) -> Result<AuditPage, String> {
-    read(
-        &crate::database_api::pool(&instances).await?,
-        &current_actor(&session).await?,
-        request,
-    )
-    .await
+) -> AppResult<AuditPage> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    read(&pool, &actor, request).await
 }
 #[cfg(test)]
 mod tests {

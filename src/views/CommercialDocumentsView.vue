@@ -171,7 +171,7 @@ const bindeditorDialog = bindTemplateRef(editorDialog);
       <form
         :ref="bindeditorDialog"
         tabindex="-1"
-        class="commercial-dialog commercial-document-editor"
+        class="commercial-dialog commercial-document-editor sale-order-editor"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
@@ -201,7 +201,7 @@ const bindeditorDialog = bindTemplateRef(editorDialog);
             )
           }}
         </p>
-        <div class="commercial-form-grid">
+        <section class="sale-order-details" aria-label="Document details">
           <label
             >{{ label('Registered customer')
             }}<select
@@ -224,8 +224,9 @@ const bindeditorDialog = bindTemplateRef(editorDialog);
                 : label('Expected date (optional)')
             }}<input v-model="form.dueDate" type="date" :min="form.documentDate"
           /></label>
-        </div>
-        <div class="commercial-filters">
+        </section>
+        <section class="sale-order-item-entry" aria-label="Add products">
+          <span class="sale-order-section-label">{{ label('Add item') }}</span>
           <input
             v-model="productQuery"
             :placeholder="label('Filter products by name or SKU')"
@@ -236,7 +237,7 @@ const bindeditorDialog = bindTemplateRef(editorDialog);
               {{ p.name }} · {{ p.sku }}
             </option></select
           ><button type="button" @click="add">{{ label('Add item') }}</button>
-        </div>
+        </section>
         <div class="paged-table-host commercial-editor-lines">
           <CompactPages
             :items="form.items"
@@ -298,9 +299,10 @@ const bindeditorDialog = bindTemplateRef(editorDialog);
         <label
           >{{ label('Notes') }}<textarea v-model="form.notes" maxlength="1000" rows="2" />
         </label>
-        <footer class="tool-summary">
-          <strong>{{ uiLabel('Subtotal') }} {{ formatCurrency(total) }}</strong
-          ><button class="bg-primary" :disabled="busy || !form.items.length">
+        <footer class="tool-summary sale-order-summary">
+          <div><small>{{ label('Items') }}</small><strong>{{ form.items.length }}</strong></div>
+          <div><small>{{ uiLabel('Quoted subtotal') }}</small><strong>{{ formatCurrency(total) }}</strong></div>
+          <button class="bg-primary" :disabled="busy || !form.items.length">
             {{ busy ? label('Saving…') : label('Save document') }}
           </button>
         </footer>

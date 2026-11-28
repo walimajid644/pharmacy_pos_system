@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -416,21 +417,28 @@ pub async fn restore_status(
     session: State<'_, SessionState>,
     state: State<'_, RestoreState>,
     app: AppHandle,
-) -> Result<Value, String> {
-    let actor = current_actor(&session).await?;
+) -> AppResult<Value> {
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
     if state.maintenance.load(Ordering::Acquire) {
         if state.owner.lock().await.as_deref() != Some(&actor) {
-            return Err("Database maintenance is in progress".into());
+            return Err(AppError::Forbidden(
+                "Database maintenance is in progress".into(),
+            ));
         }
     } else {
         crate::access::require(
-            &crate::database_api::pool(&instances).await?,
+            &crate::database_api::pool(&instances)
+                .await
+                .map_err(AppError::from_legacy)?,
             &actor,
             "backup.restore",
         )
-        .await?;
+        .await
+        .map_err(AppError::from_legacy)?;
     }
-    let (_, dir) = paths(&app)?;
+    let (_, dir) = paths(&app).map_err(AppError::from_legacy)?;
     let last = std::fs::read(dir.join("last-result.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());

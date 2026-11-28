@@ -1,4 +1,5 @@
 use crate::database_api::{current_actor, SessionState};
+use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use sqlx::{Pool, Row, Sqlite};
 use tauri::State;
@@ -38,7 +39,7 @@ fn quantity(
     reorder: i64,
     pack: i64,
     r: &SuggestionRequest,
-) -> Result<(i64, i64, f64), String> {
+) -> AppResult<(i64, i64, f64)> {
     let rate = recent.max(0) as f64 / r.lookback_days as f64;
     let target = (rate * (r.coverage_days + r.lead_days) as f64)
         .ceil()
@@ -53,7 +54,11 @@ fn quantity(
     } else {
         need.checked_add(pack - 1)
             .and_then(|n| (n / pack).checked_mul(pack))
-            .ok_or("Suggested quantity is too large; check product history")?
+            .ok_or_else(|| {
+                AppError::Validation(
+                    "Suggested quantity is too large; check product history".into(),
+                )
+            })?
     };
     Ok((target, units, rate))
 }
@@ -61,24 +66,29 @@ async fn suggest(
     pool: &Pool<Sqlite>,
     actor: &str,
     r: SuggestionRequest,
-) -> Result<Vec<Suggestion>, String> {
-    crate::credit::require_role(pool, actor, &["admin", "manager"]).await?;
-    let start = chrono::DateTime::parse_from_rfc3339(&r.start).map_err(|_| "Invalid start date")?;
-    let end = chrono::DateTime::parse_from_rfc3339(&r.end).map_err(|_| "Invalid end date")?;
+) -> AppResult<Vec<Suggestion>> {
+    crate::credit::require_role(pool, actor, &["admin", "manager"])
+        .await
+        .map_err(AppError::from_legacy)?;
+    let start = chrono::DateTime::parse_from_rfc3339(&r.start)
+        .map_err(|_| AppError::Validation("Invalid start date".into()))?;
+    let end = chrono::DateTime::parse_from_rfc3339(&r.end)
+        .map_err(|_| AppError::Validation("Invalid end date".into()))?;
     if !(1..=180).contains(&r.lookback_days)
         || !(1..=180).contains(&r.coverage_days)
         || !(0..=90).contains(&r.lead_days)
         || end <= start
         || ((end - start).num_seconds() as f64 / 86400.0 - r.lookback_days as f64).abs() > 0.1
     {
-        return Err("Check lookback, coverage and lead-time days".into());
+        return Err(AppError::Validation(
+            "Check lookback, coverage and lead-time days".into(),
+        ));
     }
     let rows = sqlx::query(SUGGESTIONS_SQL)
         .bind(&r.start)
         .bind(&r.end)
         .fetch_all(pool)
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
     let mut result = vec![];
     for row in rows {
         let available = row.get::<i64, _>("available");
@@ -140,13 +150,14 @@ pub async fn purchase_suggestions(
     instances: State<'_, DbInstances>,
     session: State<'_, SessionState>,
     request: SuggestionRequest,
-) -> Result<Vec<Suggestion>, String> {
-    suggest(
-        &crate::database_api::pool(&instances).await?,
-        &current_actor(&session).await?,
-        request,
-    )
-    .await
+) -> AppResult<Vec<Suggestion>> {
+    let pool = crate::database_api::pool(&instances)
+        .await
+        .map_err(AppError::from_legacy)?;
+    let actor = current_actor(&session)
+        .await
+        .map_err(AppError::from_legacy)?;
+    suggest(&pool, &actor, request).await
 }
 pub(crate) const SUGGESTIONS_SQL: &str = r#"WITH stock AS (SELECT product_id,SUM(quantity_in_stock) AS available FROM product_batches WHERE expiry_date>=date('now','localtime') OR quantity_in_stock<0 OR id='unallocated-stock:'||product_id GROUP BY product_id),
  incoming AS (SELECT l.product_id,SUM(MAX(0,l.quantity_ordered-l.quantity_received)) AS incoming FROM purchase_order_items l JOIN purchase_orders p ON p.id=l.po_id WHERE p.status IN ('sent','partial') GROUP BY l.product_id),

@@ -1,236 +1,38 @@
-use crate::database_api::{current_actor, SessionState};
-use serde::Deserialize;
-use sqlx::{Pool, Row, Sqlite};
-use tauri::State;
-use tauri_plugin_sql::{DbInstances, DbPool};
-use uuid::Uuid;
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DecisionRequest {
-    pub(crate) record_id: String,
-    pub(crate) timestamp: String,
-    pub(crate) action: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NewBatchRequest {
-    product_id: String,
-    batch_number: String,
-    expiry_date: String,
-    quantity: i64,
-    cost: f64,
-    received_date: String,
-    timestamp: String,
-}
-
-async fn database_pool(instances: &DbInstances) -> Result<Pool<Sqlite>, String> {
-    let databases = instances.0.read().await;
-    match databases.get("sqlite:pharmacy.db") {
-        Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),
-        _ => Err("The pharmacy database is not ready".to_string()),
-    }
-}
-
-async fn require_approver(tx: &mut sqlx::Transaction<'_, Sqlite>, id: &str) -> Result<(), String> {
-    let user =
-        sqlx::query("SELECT role FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL")
-            .bind(id)
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or("Approver account is unavailable")?;
-    let role: String = user.get("role");
-    if !matches!(role.as_str(), "admin" | "manager") {
-        return Err("This account cannot approve adjustments or refunds".to_string());
-    }
-    Ok(())
-}
+pub(crate) use crate::inventory::dto::DecisionRequest;
+use crate::inventory::dto::NewBatchRequest;
+use sqlx::{Pool, Sqlite};
 
 #[tauri::command]
-pub async fn decide_stock_adjustment(
-    instances: State<'_, DbInstances>,
-    session: State<'_, SessionState>,
-    request: DecisionRequest,
-) -> Result<(), String> {
-    decide_adjustment(
-        &database_pool(&instances).await?,
-        &current_actor(&session).await?,
-        request,
-    )
-    .await
-}
-
 pub(crate) async fn decide_adjustment(
     pool: &Pool<Sqlite>,
     actor: &str,
     request: DecisionRequest,
 ) -> Result<(), String> {
-    if !matches!(request.action.as_str(), "approved" | "rejected") {
-        return Err("Invalid adjustment decision".to_string());
-    }
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    require_approver(&mut tx, actor).await?;
-    let changed = sqlx::query(
-        "UPDATE stock_adjustments SET status = ?, approved_by = ?, approved_at = ?, updated_at = ? \
-         WHERE id = ? AND status = 'pending'",
-    )
-    .bind(&request.action).bind(actor).bind(&request.timestamp)
-    .bind(&request.timestamp).bind(&request.record_id)
-    .execute(&mut *tx).await.map_err(|e| e.to_string())?;
-    if changed.rows_affected() != 1 {
-        return Err("Adjustment is no longer pending".to_string());
-    }
-    tx.commit().await.map_err(|e| e.to_string())
+    crate::inventory::service::decide_adjustment(pool, actor, request)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub async fn decide_sales_return(
-    instances: State<'_, DbInstances>,
-    session: State<'_, SessionState>,
-    request: DecisionRequest,
-) -> Result<(), String> {
-    decide_return(
-        &database_pool(&instances).await?,
-        &current_actor(&session).await?,
-        request,
-    )
-    .await
-}
-
 pub(crate) async fn decide_return(
     pool: &Pool<Sqlite>,
     actor: &str,
     request: DecisionRequest,
 ) -> Result<(), String> {
-    let prior = match request.action.as_str() {
-        "approved" | "rejected" => "pending",
-        "refunded" => "approved",
-        _ => return Err("Invalid return decision".to_string()),
-    };
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    require_approver(&mut tx, actor).await?;
-    let refund_shift_id: Option<String> = if request.action == "refunded" {
-        let method: String = sqlx::query_scalar(
-            "SELECT refund_method FROM sales_returns WHERE id = ? AND status = 'approved'",
-        )
-        .bind(&request.record_id)
-        .fetch_optional(&mut *tx)
+    crate::inventory::service::decide_return(pool, actor, request)
         .await
-        .map_err(|e| e.to_string())?
-        .ok_or("Return is not approved")?;
-        if method == "cash" {
-            Some(
-                sqlx::query_scalar("SELECT id FROM cashier_shifts WHERE status = 'open' LIMIT 1")
-                    .fetch_optional(&mut *tx)
-                    .await
-                    .map_err(|e| e.to_string())?
-                    .ok_or("Open a cash drawer shift before paying a cash refund")?,
-            )
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-    let changed = sqlx::query(
-        "UPDATE sales_returns SET status = ?, approved_by = COALESCE(approved_by, ?), \
-         approved_at = COALESCE(approved_at, ?), refunded_by = CASE WHEN ? = 'refunded' THEN ? ELSE refunded_by END, refund_reference = CASE WHEN ? = 'refunded' THEN ? ELSE refund_reference END, refund_shift_id = COALESCE(?, refund_shift_id), updated_at = ? \
-         WHERE id = ? AND status = ?",
-    )
-    .bind(&request.action)
-    .bind(actor)
-    .bind(&request.timestamp)
-    .bind(&request.action)
-    .bind(actor)
-    .bind(&request.action)
-    .bind(format!("RF-{}", Uuid::new_v4().simple()))
-    .bind(refund_shift_id)
-    .bind(&request.timestamp)
-    .bind(&request.record_id)
-    .bind(prior)
-    .execute(&mut *tx)
-    .await
-    .map_err(|e| e.to_string())?;
-    if changed.rows_affected() != 1 {
-        return Err("Return status has changed".to_string());
-    }
-    if request.action == "refunded" {
-        let r=sqlx::query("SELECT r.refund_method,r.refund_amount,i.customer_id FROM sales_returns r JOIN sales_invoices i ON i.id=r.original_invoice_id WHERE r.id=?").bind(&request.record_id).fetch_one(&mut *tx).await.map_err(|e|e.to_string())?;
-        if r.get::<String, _>("refund_method") == "credit_note" {
-            let customer = r
-                .get::<Option<String>, _>("customer_id")
-                .ok_or("Credit note requires a registered customer")?;
-            let cents = (r.get::<f64, _>("refund_amount") * 100.0).round() as i64;
-            sqlx::query("UPDATE customers SET current_balance=ROUND(current_balance-?/100.0,2),updated_at=? WHERE id=?").bind(cents).bind(&request.timestamp).bind(&customer).execute(&mut *tx).await.map_err(|e|e.to_string())?;
-            crate::credit::append(
-                &mut tx,
-                &customer,
-                "credit_return",
-                &request.record_id,
-                -cents,
-                actor,
-                "Sales return credit note",
-            )
-            .await?;
-        }
-    }
-    tx.commit().await.map_err(|e| e.to_string())
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub async fn add_product_batch(
-    instances: State<'_, DbInstances>,
-    session: State<'_, SessionState>,
-    request: NewBatchRequest,
-) -> Result<String, String> {
-    add_batch(
-        &database_pool(&instances).await?,
-        &current_actor(&session).await?,
-        request,
-    )
-    .await
-}
-
-async fn add_batch(
+pub(crate) async fn add_batch(
     pool: &Pool<Sqlite>,
     actor: &str,
     request: NewBatchRequest,
 ) -> Result<String, String> {
-    if request.batch_number.trim().is_empty()
-        || request.quantity <= 0
-        || !request.cost.is_finite()
-        || request.cost < 0.0
-        || request.expiry_date.len() != 10
-        || request.received_date.len() != 10
-    {
-        return Err("Invalid batch details".to_string());
-    }
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    require_approver(&mut tx, actor).await?;
-    let found: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL",
-    )
-    .bind(&request.product_id)
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(|e| e.to_string())?;
-    if found != 1 {
-        return Err("Product is unavailable".to_string());
-    }
-    let id = Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO product_batches (id, product_id, batch_number, expiry_date, quantity_in_stock, cost_price_at_batch, received_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(&id).bind(&request.product_id).bind(request.batch_number.trim())
-        .bind(&request.expiry_date).bind(request.quantity).bind(request.cost)
-        .bind(&request.received_date).bind(&request.timestamp).bind(&request.timestamp)
-        .execute(&mut *tx).await.map_err(|e| e.to_string())?;
-    sqlx::query("INSERT INTO stock_movements (id, product_id, batch_id, movement_type, quantity, reference_type, user_id, movement_date, created_at) VALUES (?, ?, ?, 'in', ?, 'purchase', ?, ?, ?)")
-        .bind(Uuid::new_v4().to_string()).bind(&request.product_id).bind(&id)
-        .bind(request.quantity).bind(actor).bind(&request.timestamp).bind(&request.timestamp)
-        .execute(&mut *tx).await.map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| e.to_string())?;
-    Ok(id)
+    crate::inventory::service::add_batch(pool, actor, request)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

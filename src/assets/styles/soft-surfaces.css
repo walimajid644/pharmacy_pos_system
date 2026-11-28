@@ -1,5 +1,5 @@
-/* Surface hierarchy: one strong accent per card/row. Reserve solid fills for
-   actions and selection; use banner tokens for status, and neutral card bodies.
+/* Use teal for app/workspace chrome, blue for data controls, and semantic tokens
+   for status. Keep content panels neutral and reserve solid fills for actions.
    These selectors also cover lazily loaded scoped styles and teleported dialogs. */
 :is(#app, .compact-dialog) :is(.compact-workspace, .compact-dialog),
 #app.compact-workspace,
@@ -205,12 +205,78 @@
   border-color: var(--border);
   color: var(--text-primary);
 }
-#app :is(.tool-header, .workspace-titlebar, .fixed > .ui-card > .border-b) :is(h1, h2, h3, strong) {
-  color: var(--text-primary);
+#app
+  :is(
+    .tool-header,
+    .view-header,
+    .inventory-header,
+    .workspace-titlebar,
+    .dashboard-header,
+    .pos-header
+  ) {
+  background: var(--surface-app-chrome);
+  border-color: var(--border-app-chrome);
+  color: var(--text-app-chrome);
 }
-#app :is(.table-header, .table-head, thead, .pos-lines thead) {
-  background: var(--surface-page);
-  color: var(--text-secondary);
+#app
+  :is(
+    .tool-header,
+    .view-header,
+    .inventory-header,
+    .workspace-titlebar,
+    .dashboard-header,
+    .pos-header
+  )
+  :is(h1, h2, h3, strong) {
+  color: var(--text-app-chrome);
+}
+#app
+  :is(
+    .tool-header,
+    .view-header,
+    .inventory-header,
+    .workspace-titlebar,
+    .dashboard-header,
+    .pos-header
+  )
+  :is(p, small) {
+  color: var(--text-app-chrome-secondary);
+}
+#app :is(.tool-header, .workspace-titlebar, .fixed > .ui-card > .border-b) :is(h1, h2, h3, strong) {
+  color: var(--text-app-chrome);
+}
+#app .tool-toolbar {
+  background: var(--surface-filter-bar);
+  border-color: var(--border);
+  color: var(--text-filter-bar);
+}
+#app
+  :is(
+    .compact-workspace,
+    .tool-terminal,
+    .inventory-terminal,
+    .purchase-terminal,
+    .pos-terminal,
+    .home-view
+  )
+  :is(.table-header, .table-head, thead, .pos-lines thead),
+#app
+  :is(
+    .compact-workspace,
+    .tool-terminal,
+    .inventory-terminal,
+    .purchase-terminal,
+    .pos-terminal,
+    .home-view
+  )
+  :is(.table-header, .table-head, thead, .pos-lines thead)
+  th {
+  background: var(--surface-filter-bar);
+  color: var(--text-filter-bar);
+}
+#app :is(.nav-button:not(.active), .nav-menu-item):hover {
+  background: var(--surface-app-chrome);
+  color: var(--text-app-chrome);
 }
 #app .alerts-header,
 #app .alerts-content > .empty-state {
