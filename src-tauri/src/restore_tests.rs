@@ -250,7 +250,7 @@ async fn open_drawers_and_unauthorized_operators_cannot_schedule_restore() {
         .unwrap();
     let id = plan.id.clone();
     state.plans.lock().await.insert(id.clone(), plan);
-    crate::shifts::open(&pool, ADMIN, 0).await.unwrap();
+    crate::finance::shifts::service::open(&pool, ADMIN, 0).await.unwrap();
     assert!(schedule(
         &pool,
         &state,

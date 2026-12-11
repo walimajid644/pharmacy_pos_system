@@ -1,6 +1,9 @@
 use super::*;
+use crate::catalog::service::{bulk, import, preview};
 use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePoolOptions;
+use sqlx::{Pool, Sqlite};
+use uuid::Uuid;
 const ADMIN: &str = "00000000-0000-0000-0000-000000000001";
 async fn fixture() -> Pool<Sqlite> {
     let p = SqlitePoolOptions::new()
@@ -125,7 +128,11 @@ async fn import_revalidates_conflicts_at_commit_and_preserves_existing_catalog()
         .valid
     );
     sqlx::query("INSERT INTO products(id,sku,name,barcode,unit_price,cost_price,created_at,updated_at,deleted_at) VALUES('old','OTHER','Archived','000A',12,5,'now','now','now')").execute(&p).await.unwrap();
-    assert!(import(&p, ADMIN, r).await.unwrap_err().contains("Barcode"));
+    assert!(import(&p, ADMIN, r)
+        .await
+        .unwrap_err()
+        .to_string()
+        .contains("Barcode"));
     assert_eq!(count(&p, "products").await, 1);
     assert_eq!(count(&p, "product_batches").await, 0);
     assert_eq!(count(&p, "categories").await, 0);
@@ -177,6 +184,7 @@ async fn bulk_guards_history_stale_edits_and_duplicate_retries_atomically() {
         bulk(&p, ADMIN, serde_json::from_value(payload.clone()).unwrap())
             .await
             .unwrap_err()
+            .to_string()
             .contains("history")
     );
     assert_eq!(
@@ -202,6 +210,7 @@ async fn bulk_guards_history_stale_edits_and_duplicate_retries_atomically() {
     assert!(bulk(&p, ADMIN, serde_json::from_value(payload).unwrap())
         .await
         .unwrap_err()
+        .to_string()
         .contains("Catalog changed"));
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT quantity_in_stock FROM product_batches")
@@ -235,7 +244,7 @@ async fn regulatory_upgrade_preserves_old_invoice_amounts_and_marks_legacy_class
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    sqlx::raw_sql(include_str!("../migrations/001_app_schema.sql"))
+    sqlx::raw_sql(include_str!("../../migrations/001_app_schema.sql"))
         .execute(&p)
         .await
         .unwrap();
@@ -244,14 +253,14 @@ async fn regulatory_upgrade_preserves_old_invoice_amounts_and_marks_legacy_class
     sqlx::query("INSERT INTO sales_invoices(id,invoice_number,cashier_id,invoice_date,total_amount,tax_amount,discount_amount,net_amount,payment_method,status,created_at,updated_at) VALUES('i','OLD',?,'2025-01-01',7,0,0,7,'cash','completed','now','now')").bind(ADMIN).execute(&p).await.unwrap();
     sqlx::query("INSERT INTO sales_invoice_items(id,invoice_id,product_id,batch_id,quantity,is_loose_sale,unit_price,discount_percent,line_total,created_at) VALUES('l','i','p','b',1,1,7,0,7,'now')").execute(&p).await.unwrap();
     for migration in [
-        include_str!("../migrations/004_phase5_inventory.sql"),
-        include_str!("../migrations/007_desktop_operations.sql"),
-        include_str!("../migrations/008_supplier_drawer.sql"),
-        include_str!("../migrations/009_pos_sale_details.sql"),
-        include_str!("../migrations/010_commercial_operations.sql"),
-        include_str!("../migrations/011_credit_and_expiry.sql"),
-        include_str!("../migrations/012_pricing_and_audit.sql"),
-        include_str!("../migrations/013_catalog_and_controlled.sql"),
+        include_str!("../../migrations/004_phase5_inventory.sql"),
+        include_str!("../../migrations/007_desktop_operations.sql"),
+        include_str!("../../migrations/008_supplier_drawer.sql"),
+        include_str!("../../migrations/009_pos_sale_details.sql"),
+        include_str!("../../migrations/010_commercial_operations.sql"),
+        include_str!("../../migrations/011_credit_and_expiry.sql"),
+        include_str!("../../migrations/012_pricing_and_audit.sql"),
+        include_str!("../../migrations/013_catalog_and_controlled.sql"),
     ] {
         sqlx::raw_sql(migration).execute(&p).await.unwrap();
     }

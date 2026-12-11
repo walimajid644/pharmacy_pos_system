@@ -1,5 +1,6 @@
-use super::*;
-use sqlx::sqlite::SqlitePoolOptions;
+use crate::purchase_orders::service::{cancel_order, receive_detailed, receive_order, save_order};
+use crate::purchase_orders::dto::{OrderLine, ReceiveOrderRequest, SaveOrderRequest, ReceiptLine};
+use sqlx::{sqlite::SqlitePoolOptions, Pool, Row, Sqlite};
 
 const ADMIN: &str = "00000000-0000-0000-0000-000000000001";
 
@@ -335,8 +336,8 @@ async fn receipt_failure_rolls_back_batches_movements_and_quantities() {
 
 #[tokio::test]
 async fn enhanced_receipt_posts_bonus_prices_invoice_and_rolls_back_on_failure() {
-    use crate::commands::purchase_receive_enhanced::receive_detailed;
-    use crate::models::enhanced_purchase_receipt::{ReceiveItemDetail, ReceivePurchaseRequest};
+    use crate::purchase_orders::dto::{ReceiveItemDetail, ReceivePurchaseRequest};
+    use crate::purchase_orders::service::receive_detailed;
     let pool = fixture().await;
     sqlx::raw_sql(include_str!(
         "../../migrations/017_enhanced_purchase_receipt.sql"
@@ -424,7 +425,7 @@ async fn enhanced_receipt_posts_bonus_prices_invoice_and_rolls_back_on_failure()
 
 #[tokio::test]
 async fn direct_invoice_creates_and_receives_atomically_without_an_existing_order() {
-    use crate::commands::purchase_receive_enhanced::receive_detailed;
+    use crate::purchase_orders::service::receive_detailed;
     let pool = fixture().await;
     sqlx::raw_sql(include_str!(
         "../../migrations/017_enhanced_purchase_receipt.sql"

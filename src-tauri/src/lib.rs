@@ -3,15 +3,14 @@ use tauri::Manager;
 mod access;
 mod audit;
 mod backups;
-mod banking;
 #[path = "catalog/mod.rs"]
 mod catalog;
 mod commands;
+#[path = "commercial.rs"]
 mod commercial;
 mod controlled;
 mod credit;
 mod database_api;
-mod decisions;
 mod diagnostics;
 mod digital_receipts;
 mod error;
@@ -25,12 +24,9 @@ mod openings;
 #[path = "purchase_orders/mod.rs"]
 mod purchase_orders;
 mod recovery;
-mod registers;
 mod restores;
 #[path = "sales/mod.rs"]
 mod sales;
-mod shifts;
-mod submissions;
 mod suggestions;
 #[path = "supplier_ledger/mod.rs"]
 mod supplier_ledger;
@@ -76,6 +72,7 @@ pub fn run() {
                         tauri_plugin_sql::DbPool::Sqlite(pool.clone()),
                     );
                 database_api::initialize(&pool).await?;
+                database_api::initialize_sample_data(&pool).await?;
                 *app.state::<database_api::SessionState>().1.write().await = Some(pool.clone());
                 Ok::<_, String>(pool)
             })
@@ -122,8 +119,8 @@ fn dispatch(invoke: tauri::ipc::Invoke) -> bool {
         catalog::commands::preview_catalog_import,
         catalog::commands::import_catalog,
         catalog::commands::bulk_update_catalog,
-        registers::list_catalog_register,
-        registers::save_catalog_register,
+        finance::registers::commands::list_catalog_register,
+        finance::registers::commands::save_catalog_register,
         openings::record_opening_balance,
         finance::banking::commands::record_bank_transaction,
         finance::banking::commands::record_income_entry,

@@ -177,6 +177,36 @@ async fn fresh_database_initializes_in_rust() {
 }
 
 #[tokio::test]
+async fn sample_catalog_is_opt_in_and_applied_once() {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    initialize(&pool).await.unwrap();
+
+    let products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM products")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(products, 0);
+
+    initialize_sample_data(&pool).await.unwrap();
+    let seeded_products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM products")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(seeded_products, 90);
+
+    initialize_sample_data(&pool).await.unwrap();
+    let still_seeded_products: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM products")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(still_seeded_products, 90);
+}
+
+#[tokio::test]
 async fn existing_database_gets_guards_without_losing_data() {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)

@@ -106,7 +106,7 @@ pub async fn read_audit_log(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::decisions::DecisionRequest;
+    use crate::inventory::dto::DecisionRequest;
     use sqlx::sqlite::SqlitePoolOptions;
     const ADMIN: &str = "00000000-0000-0000-0000-000000000001";
     fn request() -> AuditRequest {
@@ -173,12 +173,12 @@ mod tests {
             action: action.into(),
         };
         assert!(
-            crate::decisions::decide_adjustment(&p, ADMIN, decide("approved"))
+            crate::inventory::service::decide_adjustment(&p, ADMIN, decide("approved"))
                 .await
                 .is_err()
         );
         assert_eq!(read(&p, ADMIN, request()).await.unwrap().total, 0);
-        crate::decisions::decide_adjustment(&p, ADMIN, decide("rejected"))
+        crate::inventory::service::decide_adjustment(&p, ADMIN, decide("rejected"))
             .await
             .unwrap();
         let log = read(&p, ADMIN, request()).await.unwrap();
@@ -200,10 +200,10 @@ mod tests {
             timestamp: "2026-10-31T12:00:00Z".into(),
             action: action.into(),
         };
-        crate::decisions::decide_return(&p, ADMIN, r("approved"))
+        crate::inventory::service::decide_return(&p, ADMIN, r("approved"))
             .await
             .unwrap();
-        crate::decisions::decide_return(&p, "m", r("refunded"))
+        crate::inventory::service::decide_return(&p, "m", r("refunded"))
             .await
             .unwrap();
         let actor: String = sqlx::query_scalar(

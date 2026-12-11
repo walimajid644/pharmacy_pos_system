@@ -1,7 +1,7 @@
 //! Purchase order, receiving, and invoice business workflows.
 use crate::error::{AppError, AppResult};
 use crate::purchase_orders::dto::{
-    OrderReceipt, PurchaseReceiptResponse, ReceiptLine, ReceiveOrderRequest,
+    OrderReceipt, PurchaseReceiptResponse, ReceiptLine, ReceiveItemDetail, ReceiveOrderRequest,
     ReceivePurchaseRequest, SaveOrderRequest,
 };
 use crate::purchase_orders::repository::PurchaseTransaction;
@@ -215,7 +215,7 @@ pub(crate) async fn receive_order(
 pub(crate) async fn receive_order_in_transaction(
     tx: &mut PurchaseTransaction<'_>,
     request: &ReceiveOrderRequest,
-    details: Option<&[crate::models::enhanced_purchase_receipt::ReceiveItemDetail]>,
+    details: Option<&[ReceiveItemDetail]>,
 ) -> AppResult<String> {
     if request.items.is_empty() {
         return Err(AppError::from_legacy("Enter a quantity to receive".into()));

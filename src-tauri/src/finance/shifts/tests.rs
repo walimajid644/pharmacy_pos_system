@@ -1,32 +1,5 @@
-pub(crate) use crate::finance::dto::{CloseShiftRequest, OpenShiftRequest, ShiftSummary};
-use sqlx::{Pool, Sqlite};
-
-pub(crate) async fn open(pool: &Pool<Sqlite>, actor: &str, cents: i64) -> Result<String, String> {
-    crate::finance::shifts::service::open(pool, actor, cents)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-pub(crate) async fn close(
-    pool: &Pool<Sqlite>,
-    actor: &str,
-    request: CloseShiftRequest,
-) -> Result<ShiftSummary, String> {
-    crate::finance::shifts::service::close(pool, actor, request)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-async fn get_shift(pool: &Pool<Sqlite>, id: &str) -> Result<ShiftSummary, String> {
-    crate::finance::shifts::service::get_shift(pool, id)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sqlx::sqlite::SqlitePoolOptions;
+use crate::finance::{dto::CloseShiftRequest, shifts::service::{close, get_shift, open}};
+use sqlx::sqlite::SqlitePoolOptions;
 
     #[tokio::test]
     async fn shift_count_is_blind_until_close_and_variance_is_recorded() {
@@ -107,4 +80,3 @@ mod tests {
         assert_eq!(result.expected_cash_cents, Some(11500));
         assert_eq!(result.variance_cents, Some(0));
     }
-}

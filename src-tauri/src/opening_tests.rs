@@ -128,7 +128,7 @@ async fn supplier_opening_payment_reconciles_drawer_and_blocks_overpayment() {
     let id = record(&p, ADMIN, request("supplier", "op-s", 10000))
         .await
         .unwrap();
-    let shift = crate::shifts::open(&p, ADMIN, 20000).await.unwrap();
+    let shift = crate::finance::shifts::service::open(&p, ADMIN, 20000).await.unwrap();
     let payment = |cents| {
         serde_json::from_value(json!({"requestId":Uuid::new_v4().to_string(),"poId":id,"amountCents":cents,"method":"cash","reference":"Opening settlement","notes":null})).unwrap()
     };
@@ -168,7 +168,7 @@ async fn supplier_opening_payment_reconciles_drawer_and_blocks_overpayment() {
         serde_json::from_value(json!({"shiftId":shift,"countedCashCents":17500,"notes":null}))
             .unwrap();
     let summary =
-        serde_json::to_value(crate::shifts::close(&p, ADMIN, request).await.unwrap()).unwrap();
+        serde_json::to_value(crate::finance::shifts::service::close(&p, ADMIN, request).await.unwrap()).unwrap();
     assert_eq!(summary["expectedCashCents"], 17500);
     assert_eq!(summary["varianceCents"], 0);
     crate::supplier_ledger::record(&p, ADMIN, replay())

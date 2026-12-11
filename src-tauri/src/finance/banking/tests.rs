@@ -1,5 +1,8 @@
-use super::*;
-use sqlx::sqlite::SqlitePoolOptions;
+use crate::finance::banking::service::{assign, reconcile, record_bank, record_income, statement, void_posting};
+use crate::finance::dto::{BankRequest, IncomeRequest, ReconcileRequest};
+use serde_json::json;
+use sqlx::{sqlite::SqlitePoolOptions, Pool, Sqlite};
+use uuid::Uuid;
 const ADMIN: &str = "00000000-0000-0000-0000-000000000001";
 async fn fixture() -> Pool<Sqlite> {
     let p = SqlitePoolOptions::new()
@@ -81,7 +84,7 @@ async fn drawer_movements_and_income_are_counted_once_without_creating_sales() {
     assert!(record_bank(&p, ADMIN, movement("deposit", 2000, true))
         .await
         .is_err());
-    let shift = crate::shifts::open(&p, ADMIN, 10000).await.unwrap();
+    let shift = crate::finance::shifts::service::open(&p, ADMIN, 10000).await.unwrap();
     record_bank(&p, ADMIN, movement("deposit", 2000, true))
         .await
         .unwrap();
@@ -101,7 +104,7 @@ async fn drawer_movements_and_income_are_counted_once_without_creating_sales() {
         .await
         .unwrap();
     assert_eq!(balance(&p, "bank-a").await, 12250);
-    let closed = crate::shifts::close(
+    let closed = crate::finance::shifts::service::close(
         &p,
         ADMIN,
         serde_json::from_value(json!({"shiftId":shift,"countedCashCents":9500,"notes":null}))

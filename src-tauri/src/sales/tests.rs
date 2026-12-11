@@ -1,6 +1,9 @@
 use super::*;
+use crate::sales::dto::SaleItem;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use sqlx::Row;
 use std::time::Duration;
+use uuid::Uuid;
 
 async fn setup_operations(pool: &Pool<Sqlite>) {
     sqlx::raw_sql(include_str!("../../migrations/004_phase5_inventory.sql"))
@@ -693,7 +696,9 @@ async fn checkout_cannot_sell_quarantined_units() {
     let pool = sale_details_fixture().await;
     let actor = "00000000-0000-0000-0000-000000000001";
     let hold=serde_json::from_value(serde_json::json!({"requestId":Uuid::new_v4().to_string(),"batchId":"test-batch","quantity":100,"reason":"Safety hold"})).unwrap();
-    crate::expiry::hold(&pool, actor, hold).await.unwrap();
+    crate::expiry::service::hold(&pool, actor, hold)
+        .await
+        .unwrap();
     assert!(record_sale(&pool, request(&[1])).await.is_err());
     let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sales_invoices")
         .fetch_one(&pool)

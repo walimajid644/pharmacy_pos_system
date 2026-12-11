@@ -364,24 +364,6 @@ pub async fn initialize(pool: &Pool<Sqlite>) -> Result<(), String> {
     }
     // Older installations may have recorded migration 013 before this view was added.
     ensure_dashboard_view(pool).await?;
-    let medicine_products: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM schema_migrations WHERE version='014_100_medicine_products'",
-    )
-    .fetch_one(pool)
-    .await
-    .map_err(|e| e.to_string())?;
-    if medicine_products == 0 {
-        let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-        sqlx::raw_sql(include_str!("../migrations/014_100_medicine_products.sql"))
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| e.to_string())?;
-        sqlx::query("INSERT INTO schema_migrations(version) VALUES('014_100_medicine_products')")
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| e.to_string())?;
-        tx.commit().await.map_err(|e| e.to_string())?;
-    }
     let product_details: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM schema_migrations WHERE version='015_product_registration_details'",
     )
@@ -517,6 +499,31 @@ pub async fn initialize(pool: &Pool<Sqlite>) -> Result<(), String> {
             .await
             .map_err(|e| e.to_string())?;
         sqlx::query("INSERT INTO schema_migrations(version) VALUES('021_purchase_preferences')")
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+        tx.commit().await.map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Applies the optional sample catalog once, separately from schema initialization.
+/// Desktop startup calls this explicitly; isolated databases can initialize schema without
+/// acquiring demo products, batches, and stock movements as an unexpected baseline.
+pub async fn initialize_sample_data(pool: &Pool<Sqlite>) -> Result<(), String> {
+    let already_applied: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM schema_migrations WHERE version='014_100_medicine_products'",
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    if already_applied == 0 {
+        let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+        sqlx::raw_sql(include_str!("../migrations/014_100_medicine_products.sql"))
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+        sqlx::query("INSERT INTO schema_migrations(version) VALUES('014_100_medicine_products')")
             .execute(&mut *tx)
             .await
             .map_err(|e| e.to_string())?;

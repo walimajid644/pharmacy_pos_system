@@ -61,7 +61,7 @@ pub(crate) async fn record(
             return Err("Payment exceeds the opening balance or supplier is inactive".into());
         }
         if let Some(bank) = &request.bank_account_id {
-            crate::banking::require_bank(
+            crate::finance::banking::service::require_bank(
                 &mut tx,
                 bank,
                 &chrono::Local::now().format("%Y-%m-%d").to_string(),
@@ -160,7 +160,7 @@ pub(crate) async fn record(
         }
     }
     if let Some(bank) = &request.bank_account_id {
-        crate::banking::require_bank(
+        crate::finance::banking::service::require_bank(
             &mut tx,
             bank,
             &chrono::Local::now().format("%Y-%m-%d").to_string(),

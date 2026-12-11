@@ -68,35 +68,3 @@ pub struct ShiftSummary {
     pub(crate) status: String,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Entry {
-    pub(crate) id: String,
-    pub(crate) name: String,
-    pub(crate) description: Option<String>,
-    pub(crate) is_active: bool,
-    pub(crate) updated_at: String,
-    pub(crate) assigned_count: i64,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SaveRequest {
-    pub(crate) kind: Kind,
-    pub(crate) id: Option<String>,
-    pub(crate) name: String,
-    pub(crate) description: Option<String>,
-    pub(crate) is_active: bool,
-    pub(crate) expected_updated_at: Option<String>,
-}
-
-#[derive(Clone, Copy, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    Category,
-    Manufacturer,
-    Shelf,
-    ExpenseHead,
-    IncomeHead,
-    Bank,
-}

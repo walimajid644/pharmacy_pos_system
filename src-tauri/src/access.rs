@@ -510,9 +510,9 @@ pub async fn read_login_history(
     require(&pool, &actor, "security.history")
         .await
         .map_err(AppError::from_legacy)?;
-    crate::banking::date(&to_date).map_err(AppError::Validation)?;
+    crate::finance::banking::service::date(&to_date).map_err(AppError::Validation)?;
     if !from_date.is_empty() {
-        crate::banking::date(&from_date).map_err(AppError::Validation)?;
+        crate::finance::banking::service::date(&from_date).map_err(AppError::Validation)?;
         if from_date > to_date {
             return Err(AppError::Validation("Check the date range".into()));
         }

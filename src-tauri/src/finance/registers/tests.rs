@@ -1,5 +1,5 @@
-use super::*;
-use sqlx::sqlite::SqlitePoolOptions;
+use crate::finance::registers::{dto::{Entry, Kind, SaveRequest}, service::{list, save}};
+use sqlx::{sqlite::SqlitePoolOptions, Pool, Sqlite};
 
 const ADMIN: &str = "00000000-0000-0000-0000-000000000001";
 fn request(kind: Kind, name: &str) -> SaveRequest {

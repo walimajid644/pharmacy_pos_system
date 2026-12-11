@@ -72,11 +72,11 @@ async fn release_gate_counter_day_on_fresh_and_upgraded_database() {
         let actor = current_actor(&session).await.unwrap();
         let now = chrono::Utc::now().to_rfc3339();
         let day = chrono::Local::now().format("%Y-%m-%d").to_string();
-        let shift = crate::shifts::open(&pool, &actor, 10000).await.unwrap();
-        assert!(crate::shifts::open(&pool, &actor, 0).await.is_err());
+        let shift = crate::finance::shifts::service::open(&pool, &actor, 10000).await.unwrap();
+        assert!(crate::finance::shifts::service::open(&pool, &actor, 0).await.is_err());
         sqlx::query("INSERT INTO suppliers(id,supplier_code,name,payment_terms,created_at,updated_at) VALUES('supplier','GATE-S','Synthetic supplier',30,?,?)").bind(&now).bind(&now).execute(&pool).await.unwrap();
         sqlx::query("INSERT INTO products(id,sku,name,barcode,unit_price,cost_price,pack_size,sell_by_loose_unit,created_at,updated_at) VALUES('medicine','GATE-M','Synthetic medicine','990000000001',10,5,10,1,?,?)").bind(&now).bind(&now).execute(&pool).await.unwrap();
-        let po=serde_json::to_value(crate::purchase_orders::save_order(&pool,request(json!({
+        let po=serde_json::to_value(crate::purchase_orders::service::save_order(&pool,request(json!({
             "poId":null,"supplierId":"supplier","orderDate":day,"expectedDeliveryDate":null,
             "notes":"Synthetic counter day","discountAmount":0,"shippingCost":0,"status":"sent",
             "userId":actor,"timestamp":now,"items":[{"productId":"medicine","quantityOrdered":20,"unitCost":5,"taxRate":0,"discountPercent":0}]
@@ -87,7 +87,7 @@ async fn release_gate_counter_day_on_fresh_and_upgraded_database() {
             .fetch_one(&pool)
             .await
             .unwrap();
-        crate::purchase_orders::receive_order(&pool,request(json!({"poId":po_id,"userId":actor,"timestamp":now,"items":[{"poItemId":line,"quantity":20,"batchNumber":"GATE-B","expiryDate":"2099-12-31"}]}))).await.unwrap();
+        crate::purchase_orders::service::receive_order(&pool,request(json!({"poId":po_id,"userId":actor,"timestamp":now,"items":[{"poItemId":line,"quantity":20,"batchNumber":"GATE-B","expiryDate":"2099-12-31"}]}))).await.unwrap();
         let batch: String =
             sqlx::query_scalar("SELECT id FROM product_batches WHERE product_id='medicine'")
                 .fetch_one(&pool)
@@ -162,9 +162,9 @@ async fn release_gate_counter_day_on_fresh_and_upgraded_database() {
         .fetch_one(&pool)
         .await
         .unwrap();
-        let returned=crate::submissions::submit_return(&pool,request(json!({"userId":actor,"timestamp":now,"invoiceId":invoice,"reason":"other","notes":"Synthetic return","refundMethod":"cash","items":[{"invoiceItemId":sold_line,"quantity":1,"restock":true}]}))).await.unwrap();
+        let returned=crate::inventory::service::submit_return(&pool,request(json!({"userId":actor,"timestamp":now,"invoiceId":invoice,"reason":"other","notes":"Synthetic return","refundMethod":"cash","items":[{"invoiceItemId":sold_line,"quantity":1,"restock":true}]}))).await.unwrap();
         for action in ["approved", "refunded"] {
-            crate::decisions::decide_return(
+            crate::inventory::service::decide_return(
                 &pool,
                 &actor,
                 request(json!({"recordId":returned,"timestamp":now,"action":action})),
@@ -172,8 +172,8 @@ async fn release_gate_counter_day_on_fresh_and_upgraded_database() {
             .await
             .unwrap();
         }
-        let adjustment=crate::submissions::submit_adjustment(&pool,request(json!({"userId":actor,"timestamp":now,"adjustmentType":"decrease","reason":"damaged","notes":"Synthetic adjustment","items":[{"batchId":batch,"quantity":1}]}))).await.unwrap();
-        crate::decisions::decide_adjustment(
+        let adjustment=crate::inventory::service::submit_adjustment(&pool,request(json!({"userId":actor,"timestamp":now,"adjustmentType":"decrease","reason":"damaged","notes":"Synthetic adjustment","items":[{"batchId":batch,"quantity":1}]}))).await.unwrap();
+        crate::inventory::service::decide_adjustment(
             &pool,
             &actor,
             request(json!({"recordId":adjustment,"timestamp":now,"action":"approved"})),
@@ -198,7 +198,7 @@ async fn release_gate_counter_day_on_fresh_and_upgraded_database() {
         );
         assert_eq!(integer(&pool,"SELECT COUNT(*) FROM cashier_shifts WHERE status='open' AND expected_cash_cents IS NULL").await,1);
         let closed = serde_json::to_value(
-            crate::shifts::close(
+            crate::finance::shifts::service::close(
                 &pool,
                 &actor,
                 request(json!({"shiftId":shift,"countedCashCents":16000,"notes":"Blind count"})),
